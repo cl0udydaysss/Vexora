@@ -4,7 +4,7 @@
  "version": "1.0",
  "icon": "\ud83c\udf0c",
  "color": "#0a0a2a",
- "description": "Pitch-black night with stars, moonlight, street lamps and road flares. Use your flashlight (F / left stick click).",
+ "description": "Pitch-black night with stars, moonlight, street lamps, and road flares, glowsticks and lanterns that light up the dark.",
  "settings": {
   "sky": {
    "time": 0.5,
@@ -144,5 +144,5 @@
    ]
   }
  ],
- "script": "\n// dynamic lights follow glowing props (max 4 nearest)\nconst pool=[]; for(let i=0;i<4;i++) pool.push(api.addLight(0xff5a2a,0,[0,-10,0],9));\nconst cols={mn_flare:0xff4a1a,mn_glowstick:0x3aff6a,mn_lantern:0xffb060};\napi.onUpdate(dt=>{ const h=api.head(); const glow=api.props().filter(p=>cols[p.def.id]).sort((a,b)=>a.obj.getWorldPosition(api.V3()).distanceTo(h)-b.obj.getWorldPosition(api.V3()).distanceTo(h));\n pool.forEach((l,i)=>{ const g=glow[i]; if(!g){l.intensity=0;return;} g.obj.getWorldPosition(l.position); l.position.y+=.1; l.color.setHex(cols[g.def.id]); l.intensity=(g.def.id==='mn_flare'?14:6)*(0.85+Math.random()*.3); if(g.def.id==='mn_flare'&&Math.random()<.5) api.sparks(l.position,1,'#ff8a3a'); }); });\napi.toast('Midnight \u2014 F for flashlight. Flares & glowsticks are in the Night category.');\n"
+ "script": "\n// dynamic lights follow glowing props (max 4 nearest)\nconst pool=[]; for(let i=0;i<4;i++) pool.push(api.addLight(0xff5a2a,0,[0,-10,0],9));\nconst cols={mn_flare:0xff4a1a,mn_glowstick:0x3aff6a,mn_lantern:0xffb060};\napi.onUpdate(dt=>{ const h=api.head(); const glow=api.props().filter(p=>cols[p.def.id]).sort((a,b)=>a.obj.getWorldPosition(api.V3()).distanceTo(h)-b.obj.getWorldPosition(api.V3()).distanceTo(h));\n pool.forEach((l,i)=>{ const g=glow[i]; if(!g){l.intensity=0;return;} g.obj.getWorldPosition(l.position); l.position.y+=.1; l.color.setHex(cols[g.def.id]); l.intensity=(g.def.id==='mn_flare'?14:6)*(0.85+Math.random()*.3); if(g.def.id==='mn_flare'&&Math.random()<.5) api.sparks(l.position,1,'#ff8a3a'); }); });\napi.toast('Midnight \u2014 flares, glowsticks & lanterns are in the Night category.');\n"
 }

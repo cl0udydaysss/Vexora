@@ -22,7 +22,7 @@ A physics sandbox for desktop and Meta Quest (WebXR) in a single HTML file: 555 
 | N | spawn the last NPC you spawned |
 | X / Z | delete what you're aiming at / undo the last spawn |
 | C | slow motion |
-| F | flashlight |
+| F | fists (holster weapon) — left mouse punches |
 | V | noclip |
 
 | Quest | |
@@ -35,7 +35,7 @@ A physics sandbox for desktop and Meta Quest (WebXR) in a single HTML file: 555 
 | A / X | reload / arm |
 | Y | spawn menu (point at it and pull the trigger) |
 | B | slow motion |
-| Left stick click | flashlight |
+| Empty hand | punch by swinging it into someone |
 | Right stick click | delete the object you're pointing at |
 | Left wrist | shows health, ammo and messages |
 
@@ -56,7 +56,8 @@ Gore level can be set to Off, Low, Realistic or Extreme.
 * Limbs can be cut off at the shoulder, elbow, hip, knee or neck, leaving visible stumps and bone and arterial spurts that pulse with the heartbeat.
 * Heads can explode, and explosions throw flesh and bone gibs.
 * Blood pools grow under bodies, and splatter decals land on floors and walls.
-* NPCs who lose a leg go down and writhe until they bleed out.
+* NPCs rarely die instantly: shot legs make them limp, heavy wounds knock them down, and they struggle back up (sometimes falling again) and limp on until they bleed out. Headshots and huge damage still kill instantly.
+* Every kill plays a real scream and a flesh-impact sound.
 
 ## The 20 premade mods
 | # | Mod | What it adds |
