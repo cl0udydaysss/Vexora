@@ -1,0 +1,30 @@
+{
+  "name": "My First Mod",
+  "author": "you",
+  "version": "1.0",
+  "description": "A glowing sword, a laser pistol and a friendly robot.",
+  "icon": "⚔️",
+  "color": "#3a1a6a",
+  "items": [
+    { "id": "my_glow_sword", "name": "Glow Sword", "type": "melee", "cat": "My Mod",
+      "model": [
+        { "s": "cylz", "d": [0.018, 0.018, 0.22], "p": [0, 0, 0.08], "c": "#222222" },
+        { "s": "box",  "d": [0.16, 0.02, 0.02], "p": [0, 0, -0.03], "c": "#888888", "m": 1, "ro": 0.3 },
+        { "s": "wedge","d": [0.045, 0.006, 0.8], "p": [0, 0, -0.04], "c": "#66ccff", "e": "#2299ff", "ei": 3 }
+      ],
+      "mass": 1.5, "melee": { "dmg": 70, "sharp": true, "a": [0, 0, -0.1], "b": [0, 0, -0.82] } },
+    { "id": "my_laser_pistol", "name": "Laser Pistol", "type": "gun", "cat": "My Mod",
+      "model": [
+        { "s": "box", "d": [0.035, 0.05, 0.2], "p": [0, 0.07, -0.05], "c": "#eeeeee", "m": 0.6, "ro": 0.3 },
+        { "s": "box", "d": [0.03, 0.1, 0.045], "p": [0, 0, 0.03], "r": [0.3, 0, 0], "c": "#222222" },
+        { "s": "cylz", "d": [0.012, 0.012, 0.06], "p": [0, 0.07, -0.17], "c": "#ff2244", "e": "#ff2244", "ei": 4 }
+      ],
+      "gun": { "dmg": 45, "rpm": 300, "auto": false, "mag": 12, "laser": "#ff2244", "sound": "laser", "muzzle": [0, 0.07, -0.2], "spread": 0.003 } }
+  ],
+  "npcs": [
+    { "id": "my_robot", "name": "Friendly Robot", "cat": "My Mod",
+      "npc": { "skin": "#9aa4b0", "shirt": "#5a6470", "pants": "#3a4048", "hat": "none", "robot": true, "team": "ally", "hp": 250, "speed": 1.4, "weapon": "my_laser_pistol" } }
+  ],
+  "settings": { "gravity": -9.81 },
+  "script": "api.toast('My First Mod loaded!');"
+}
