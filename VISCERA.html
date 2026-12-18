@@ -204,6 +204,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <div id="pause" class="hidden"><div id="pauseBox"><h2>PAUSED</h2>
   <button class="btn" id="pResume">Resume</button>
+  <button class="btn red hidden" id="pVR">Enter VR</button>
   <button class="btn" id="pSettings">Settings</button>
   <button class="btn" id="pMP">Multiplayer</button>
   <button class="btn" id="pMods">Mods</button>
@@ -2559,12 +2560,13 @@ function vrRelease(h) {
   if (h.held) { const v = handVel(h).multiplyScalar(1.25); throwHeld(h, v, handAngVel(h)); }
 }
 // ---------------------------------------------------- VR spawn menu (canvas panel)
-const VRM = { cv: document.createElement('canvas'), cat: 0, page: 0, rects: [] };
+const VRM = { cv: document.createElement('canvas'), cat: 1, page: 0, rects: [] };
 VRM.cv.width = 1280; VRM.cv.height = 900; VRM.ctx = VRM.cv.getContext('2d');
 VRM.tex = new THREE.CanvasTexture(VRM.cv); VRM.tex.colorSpace = THREE.SRGBColorSpace;
 VR.menu = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0 * 900 / 1280), new THREE.MeshBasicMaterial({ map: VRM.tex, transparent: true, toneMapped: false, side: THREE.DoubleSide }));
 VR.menu.visible = false; scene.add(VR.menu); VR.menu.renderOrder = 10;
-function vrCats() { return ['Favorites', ...[...CATS.keys()].filter(c => CATS.get(c).length)]; }
+const ONLINE = '🌐 Multiplayer';
+function vrCats() { return [ONLINE, 'Favorites', ...[...CATS.keys()].filter(c => CATS.get(c).length)]; }
 const FAVS = ['rifle_1_0', 'pistol_0_0', 'shotgun_0_0', 'sniper_1_0', 'lmg_0_0', 'launcher_0_0', 'melee_katana_0', 'melee_sledge_0', 'melee_chainsaw_0', 'melee_machete_0', 'expl_0_1', 'expl_5_1', 'expl_7_1', 'npc_civ_0', 'npc_zombie_0', 'npc_merc_0', 'npc_soldier_0', 'npc_dummy_0', 'prop_0_1', 'prop_8_1', 'tool_remover', 'tool_freeze', 'syringe_revive', 'tool_push'];
 function vrList() { const c = vrCats()[VRM.cat]; if (c === 'Favorites') return FAVS.filter(id => ITEMS.has(id)); return CATS.get(c) || []; }
 function drawVRMenu() {
@@ -2576,6 +2578,8 @@ function drawVRMenu() {
   // categories
   const cats = vrCats(); let x = 30, y = 96;
   cats.forEach((c, i) => { g.font = '600 20px Segoe UI'; const w = g.measureText(c).width + 28; if (x + w > W - 30) { x = 30; y += 46; } g.fillStyle = i === VRM.cat ? '#c4161c' : 'rgba(255,255,255,.08)'; roundRect(g, x, y, w, 38, 10); g.fill(); g.fillStyle = '#fff'; g.fillText(c, x + 14, y + 26); VRM.rects.push({ x, y, w, h: 38, act: () => { VRM.cat = i; VRM.page = 0; } }); x += w + 8; });
+  let pages = 1;
+  if (cats[VRM.cat] === ONLINE) { drawVROnline(g, W, y + 58); } else {
   // grid
   const list = vrList(); const cols = 6, rows = 3, per = cols * rows; const pages = Math.max(1, Math.ceil(list.length / per)); VRM.page = Math.min(VRM.page, pages - 1);
   const gy = y + 58, cw = (W - 60 - (cols - 1) * 12) / cols, ch = 178;
@@ -2586,11 +2590,34 @@ function drawVRMenu() {
     g.fillStyle = '#eee'; g.font = '600 15px Segoe UI'; wrapText(g, def.name, cx + 10, cy + 150, cw - 20, 17, 2);
     VRM.rects.push({ x: cx, y: cy, w: cw, h: ch, act: () => vrSpawn(id) });
   });
+  }
   // bottom bar
   const by = H - 78; const bt = [['◀ Prev', () => VRM.page = Math.max(0, VRM.page - 1)], [`Page ${VRM.page + 1}/${pages}`, null], ['Next ▶', () => VRM.page = Math.min(pages - 1, VRM.page + 1)], ['Clear blood', clearBlood], ['Remove NPCs', () => G.npcs.slice().forEach(n => n.remove())], ['Clear all', clearAll], [G.targetTimeScale < 1 ? 'Slow-mo ON' : 'Slow-mo', toggleSlowmo], [G.aiFreeze ? 'AI frozen' : 'Freeze AI', () => G.aiFreeze = !G.aiFreeze], [`Gore: ${S.gore}`, () => { const o = ['off', 'low', 'realistic', 'extreme']; S.gore = o[(o.indexOf(S.gore) + 1) % 4]; saveSettings(); }], [`Time ${SKY.tod.toFixed(0)}h`, () => { SKY.tod = (SKY.tod + 3) % 24; }]];
   let bx = 30; g.font = '600 18px Segoe UI';
   bt.forEach(([t, f]) => { const w = g.measureText(t).width + 26; g.fillStyle = f ? 'rgba(255,255,255,.1)' : 'transparent'; roundRect(g, bx, by, w, 46, 10); g.fill(); g.fillStyle = '#fff'; g.fillText(t, bx + 13, by + 30); if (f) VRM.rects.push({ x: bx, y: by, w, h: 46, act: f }); bx += w + 8; });
   VRM.tex.needsUpdate = true; VRM.dirty = false;
+}
+VRM.code = '';
+function drawVROnline(g, W, y0) {
+  const btn = (t, x, y, w, h, f, col) => { g.fillStyle = col || 'rgba(255,255,255,.1)'; roundRect(g, x, y, w, h, 12); g.fill(); g.fillStyle = '#fff'; g.font = '700 24px Segoe UI'; g.textAlign = 'center'; g.fillText(t, x + w / 2, y + h / 2 + 9); g.textAlign = 'left'; if (f) VRM.rects.push({ x, y, w, h, act: f }); };
+  g.fillStyle = '#aaa'; g.font = '600 20px Segoe UI'; g.fillText('Name: ' + NET.name + '   (change it on the 2D Multiplayer screen)', 40, y0 + 10);
+  if (NET.active) {
+    g.fillStyle = '#888'; g.font = '700 20px Segoe UI'; g.fillText('ROOM CODE', 40, y0 + 64);
+    g.fillStyle = '#fff'; g.font = '900 72px Segoe UI'; g.fillText(NET.code, 40, y0 + 140);
+    g.fillStyle = '#9fd8ff'; g.font = '600 22px Segoe UI'; g.fillText(NET.isHost ? 'You are the host' : 'Connected', 40, y0 + 180);
+    const names = [NET.name + ' (you)', ...NET.avatarList().map(a => a.name + (a.id === NET.hostId ? ' (host)' : '') + (a.dead ? ' ✖' : ''))];
+    g.font = '600 24px Segoe UI'; names.forEach((n, i) => { g.fillStyle = i ? '#eee' : '#ff8a7a'; g.fillText('• ' + n, 520, y0 + 64 + i * 36); });
+    btn('Leave room', 40, y0 + 230, 260, 64, () => { NET.leave(); }, '#c4161c');
+    return;
+  }
+  btn('Create room', 40, y0 + 34, 340, 80, () => { NET.create(); }, '#c4161c');
+  g.fillStyle = '#888'; g.font = '700 20px Segoe UI'; g.fillText('OR JOIN WITH A CODE', 420, y0 + 54);
+  g.fillStyle = 'rgba(255,255,255,.08)'; roundRect(g, 420, y0 + 66, 360, 70, 12); g.fill();
+  g.fillStyle = '#fff'; g.font = '900 48px Segoe UI'; g.fillText((VRM.code + '_____').slice(0, 5).split('').join(' '), 444, y0 + 119);
+  btn('⌫', 796, y0 + 66, 90, 70, () => { VRM.code = VRM.code.slice(0, -1); });
+  btn('Join', 902, y0 + 66, 180, 70, () => { if (VRM.code.length >= 4) NET.join(VRM.code); else toast('Type the 5-letter code first'); }, VRM.code.length >= 5 ? '#2f8a46' : 'rgba(255,255,255,.1)');
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const kw = 128, kh = 62;
+  [...chars].forEach((c, i) => btn(c, 40 + (i % 8) * (kw + 10), y0 + 160 + Math.floor(i / 8) * (kh + 10), kw, kh, () => { if (VRM.code.length < 5) VRM.code += c; }));
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function wrapText(g, t, x, y, mw, lh, maxL) { const w = t.split(' '); let line = '', n = 0; for (let i = 0; i < w.length; i++) { const test = line + w[i] + ' '; if (g.measureText(test).width > mw && line) { g.fillText(line, x, y); line = w[i] + ' '; y += lh; if (++n >= maxL - 1) { let rest = w.slice(i).join(' '); while (g.measureText(rest + '…').width > mw && rest.length) rest = rest.slice(0, -1); g.fillText(rest + (rest.length < w.slice(i).join(' ').length ? '…' : ''), x, y); return; } } else line = test; } g.fillText(line, x, y); }
@@ -2700,13 +2727,15 @@ function setPause(p) {
   if (p) { document.exitPointerLock && document.exitPointerLock(); } else { hideAllPanels(); canvas.requestPointerLock && canvas.requestPointerLock(); }
 }
 $('pResume').onclick = () => setPause(false);
+$('pVR').onclick = () => { hideAllPanels(); G.paused = false; enterVR(); };
 $('pSettings').onclick = () => showPanel('settings'); $('pMods').onclick = () => showPanel('mods'); $('pControls').onclick = () => showPanel('controls');
 $('pMenu').onclick = () => { if (NET.active) NET.leave(); hideAllPanels(); G.playing = false; G.paused = false; $('menu').classList.remove('hidden'); $('hud').classList.add('hidden'); resetWorld(true); };
 $('bPlay').onclick = () => { AU.init(); startGame(); };
 $('bVR').onclick = () => enterVR();
 $('bMods').onclick = () => showPanel('mods'); $('bSettings').onclick = () => showPanel('settings'); $('bControls').onclick = () => showPanel('controls');
 document.querySelectorAll('.mbtn,.btn').forEach(b => b.addEventListener('mouseenter', () => AU.ctx && AU.play('ui', null, .3)));
-if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { $('vrState').textContent = ok ? 'Headset detected — Quest ready' : 'Open in Meta Quest Browser to play in VR'; }).catch(() => $('vrState').textContent = 'WebXR unavailable');
+let VR_OK = false;
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { VR_OK = ok; renderMP && renderMP(); $('vrState').textContent = ok ? 'Headset detected — Quest ready' : 'Open in Meta Quest Browser to play in VR'; }).catch(() => $('vrState').textContent = 'WebXR unavailable');
 else $('vrState').textContent = 'Open in Meta Quest Browser to play in VR';
 // ---------------------------------------------------- settings
 const SETTINGS_UI = [
@@ -3038,7 +3067,7 @@ function frame() {
   resetWorld(true);
   setLoad(1, 'Ready'); setTimeout(() => $('loading').remove(), 250);
   renderer.setAnimationLoop(frame);
-  window.VISCERA_AU = AU; window.VISCERA = { NET, useHeld, tryFire, throwHeld, grabNPC, releaseNPC, MODS, applyMods, drawVRMenu, VR, toggleVRMenu, clearBlood, G, S, ITEMS, spawnItem, spawnNPC, player, explode, MODAPI, SKY, startGame, camera, rig, renderer, scene, hands, deskHand, holdItem, inventory, toggleSpawnMenu, fireGun, frame, updateHUD };
+  window.VISCERA_AU = AU; window.VISCERA = { VRM, NET, useHeld, tryFire, throwHeld, grabNPC, releaseNPC, MODS, applyMods, drawVRMenu, VR, toggleVRMenu, clearBlood, G, S, ITEMS, spawnItem, spawnNPC, player, explode, MODAPI, SKY, startGame, camera, rig, renderer, scene, hands, deskHand, holdItem, inventory, toggleSpawnMenu, fireGun, frame, updateHUD };
 })();
 
 // ============================================================ MULTIPLAYER (Firebase Realtime Database, host-authoritative)
@@ -3058,7 +3087,7 @@ Object.assign(NET, {
     this.db = this.fb.getDatabase(a);
   },
   r(p) { return this.fb.ref(this.db, `riftwood/visc_${this.code}/${p}`); },
-  status(t) { const s = $('mpStatus'); if (s) s.textContent = t; },
+  status(t) { const s = $('mpStatus'); if (s) s.textContent = t; if (G.inVR && t) toast(t); },
   async create() {
     try {
       this.status('Connecting to Firebase…'); await this.load();
@@ -3087,7 +3116,7 @@ Object.assign(NET, {
       await this.attach(); this.toastRoom();
     } catch (e) { console.error(e); this.status('Could not join: ' + e.message); this.reset(); }
   },
-  toastRoom() { toast(`Room ${this.code} — ${this.isHost ? 'you are the host' : 'joined'}`, 5000); this.status(`In room ${this.code}`); renderMP(); },
+  toastRoom() { if (VR.menuOpen) drawVRMenu(); toast(`Room ${this.code} — ${this.isHost ? 'you are the host' : 'joined'}`, 5000); this.status(`In room ${this.code}`); renderMP(); },
   async attach() {
     const fb = this.fb;
     const me = this.r('pl/' + this.id); fb.onDisconnect(me).remove(); await fb.set(me, this.myState());
@@ -3243,7 +3272,7 @@ Object.assign(NET, {
   },
   async leave() {
     if (!this.active) return; try { await this.fb.remove(this.r('pl/' + this.id)); if (this.avatars.size === 0) await this.fb.remove(this.fb.ref(this.db, `riftwood/visc_${this.code}`)); } catch (e) { }
-    this.reset(); toast('Left the room'); renderMP();
+    this.reset(); toast('Left the room'); renderMP(); if (VR.menuOpen) drawVRMenu();
   },
   reset() {
     for (const f of this.unsub.splice(0)) try { f(); } catch (e) { }
@@ -3306,13 +3335,14 @@ function renderMP() {
   const el = $('mpBody'); if (!el) return; const a = NET.active;
   $('mpName').value = NET.name;
   $('mpLobby').classList.toggle('hidden', a); $('mpRoom').classList.toggle('hidden', !a);
+  $('mpCreate').textContent = VR_OK ? 'Create room & enter VR' : 'Create room'; $('mpJoin').textContent = VR_OK ? 'Join in VR' : 'Join'; $('pVR').classList.toggle('hidden', !VR_OK);
   if (a) { $('mpCode').textContent = NET.code; $('mpRole').textContent = NET.isHost ? 'You are the host' : 'Connected to host'; $('mpPlayers').innerHTML = [`<div class="mod"><div class="mi" style="background:#c4161c">★</div><div class="mt"><b>${escapeHtml(NET.name)} (you)</b><div>${G.inVR ? 'VR' : 'Desktop'}${NET.isHost ? ' · host' : ''}</div></div></div>`, ...NET.avatarList().map(p => `<div class="mod"><div class="mi" style="background:#2a2b31">👤</div><div class="mt"><b>${escapeHtml(p.name)}</b><div>${p.id === NET.hostId ? 'host · ' : ''}${p.dead ? 'dead' : Math.round(p.hp) + ' HP'}</div></div></div>`)].join(''); }
   const ni = $('netInfo'); if (ni) { ni.classList.toggle('hidden', !a); if (a) ni.textContent = `ROOM ${NET.code} · ${NET.avatars.size + 1} player${NET.avatars.size ? 's' : ''}`; }
   $('mpState').textContent = a ? `In room ${NET.code}` : 'Online co-op · Firebase';
 }
 $('mpName').onchange = () => { NET.name = $('mpName').value.trim().slice(0, 18) || 'Player'; store.set('mpName', NET.name); };
-$('mpCreate').onclick = () => { AU.init(); NET.name = $('mpName').value.trim().slice(0, 18) || 'Player'; store.set('mpName', NET.name); NET.create(); };
-$('mpJoin').onclick = () => { AU.init(); NET.name = $('mpName').value.trim().slice(0, 18) || 'Player'; store.set('mpName', NET.name); NET.join($('mpJoinCode').value); };
+$('mpCreate').onclick = () => { AU.init(); if (VR_OK && !G.inVR) enterVR(); NET.name = $('mpName').value.trim().slice(0, 18) || 'Player'; store.set('mpName', NET.name); NET.create(); };
+$('mpJoin').onclick = () => { AU.init(); if (VR_OK && !G.inVR && ($('mpJoinCode').value || '').trim().length >= 4) enterVR(); NET.name = $('mpName').value.trim().slice(0, 18) || 'Player'; store.set('mpName', NET.name); NET.join($('mpJoinCode').value); };
 $('mpJoinCode').addEventListener('keydown', e => { if (e.code === 'Enter') $('mpJoin').click(); });
 $('mpLeave').onclick = async () => { await NET.leave(); hideAllPanels(); G.playing = false; G.paused = false; $('menu').classList.remove('hidden'); $('hud').classList.add('hidden'); resetWorld(true); };
 $('mpCopy').onclick = async () => { try { await navigator.clipboard.writeText(NET.code); toast('Room code copied'); } catch (e) { } };
