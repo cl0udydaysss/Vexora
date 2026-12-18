@@ -3057,7 +3057,7 @@ Object.assign(NET, {
     const a = app.getApps().find(x => x.name === 'viscera') || app.initializeApp(FB_CONFIG, 'viscera');
     this.db = this.fb.getDatabase(a);
   },
-  r(p) { return this.fb.ref(this.db, `rooms/VISC-${this.code}/${p}`); },
+  r(p) { return this.fb.ref(this.db, `riftwood/visc_${this.code}/${p}`); },
   status(t) { const s = $('mpStatus'); if (s) s.textContent = t; },
   async create() {
     try {
@@ -3242,7 +3242,7 @@ Object.assign(NET, {
     }
   },
   async leave() {
-    if (!this.active) return; try { await this.fb.remove(this.r('pl/' + this.id)); if (this.avatars.size === 0) await this.fb.remove(this.fb.ref(this.db, `rooms/VISC-${this.code}`)); } catch (e) { }
+    if (!this.active) return; try { await this.fb.remove(this.r('pl/' + this.id)); if (this.avatars.size === 0) await this.fb.remove(this.fb.ref(this.db, `riftwood/visc_${this.code}`)); } catch (e) { }
     this.reset(); toast('Left the room'); renderMP();
   },
   reset() {
