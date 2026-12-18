@@ -7,6 +7,12 @@ A physics sandbox for desktop and Meta Quest (WebXR) in a single HTML file: 555 
 * **Desktop:** open `index.html` in Chrome or Edge and press **Play**. You need an internet connection because three.js loads from jsDelivr.
 * The 20 premade mods are already built into `index.html`. You can turn them on and off in **Mods**. The `.mod` files in `mods/` are the same mods as separate files, so you can see how they're written and share them.
 
+## Multiplayer (Firebase)
+* Open **Multiplayer** on the main menu (or in the pause menu), type your name, and press **Create room**. Your friends type the 5-letter code and press **Join**. Up to 8 players, and VR and desktop players can play together.
+* The host's computer runs the NPCs and physics, and everyone sees the same NPCs, ragdolls, dismemberment and props. Anyone can spawn things, shoot, cut, punch, grab ragdolls, pick up and throw items, and use the tools. Enemy NPCs attack every player.
+* Joining players automatically load the host's mods. If the host leaves, another player takes over as host and the world keeps going.
+* Rooms use the same Firebase project as your other games (`riftwood-14a68`), under `rooms/VISC-<code>`.
+
 ## Controls
 | Desktop | |
 |---|---|

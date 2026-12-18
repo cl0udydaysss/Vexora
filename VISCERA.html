@@ -86,6 +86,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes tin{from{opacity:0;transform:translateY(-8px)}}
 #hint{position:absolute;left:50%;top:58%;transform:translateX(-50%);font-size:13px;color:#fff;text-shadow:0 1px 4px #000;opacity:.9}
 #stats{position:absolute;left:12px;top:10px;font:12px ui-monospace,monospace;color:#9f9;text-shadow:0 1px 2px #000}
+#netInfo{position:absolute;top:50px;right:28px;font-size:12px;font-weight:800;letter-spacing:2px;color:#9fd8ff;text-shadow:0 1px 3px #000}
 #slowmo{position:absolute;top:22px;right:28px;font-weight:900;letter-spacing:4px;color:#7fd3ff;text-shadow:0 0 12px #39f}
 #scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0,transparent 32vh,#000 32.2vh);opacity:0}
 #scope:before,#scope:after{content:"";position:absolute;background:#000}
@@ -126,7 +127,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="hud" class="hidden">
   <div id="vign"></div><div id="scope"></div>
   <div id="cross"></div><div id="hit"></div>
-  <div id="stats"></div><div id="slowmo" class="hidden">SLOW-MO</div>
+  <div id="stats"></div><div id="slowmo" class="hidden">SLOW-MO</div><div id="netInfo" class="hidden"></div>
   <div id="toast"></div><div id="hint"></div>
   <div id="health"><span>HEALTH</span><div class="bar"><div id="hpbar"></div></div></div>
   <div id="slots"></div>
@@ -140,6 +141,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="menuBtns">
       <button class="mbtn" id="bPlay">Play<small>Desktop sandbox</small></button>
       <button class="mbtn" id="bVR">Enter VR<small id="vrState">Checking headset…</small></button>
+      <button class="mbtn" id="bMP">Multiplayer<small id="mpState">Online co-op · Firebase</small></button>
       <button class="mbtn" id="bMods">Mods<small id="modState">.mod files</small></button>
       <button class="mbtn" id="bSettings">Settings<small>Graphics · Gore · Audio · VR</small></button>
       <button class="mbtn" id="bControls">Controls<small>Keyboard · Quest controllers</small></button>
@@ -158,6 +160,24 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="pbody">
     <div id="drop">Drop <b>.mod</b> files here or <label style="color:#fff;text-decoration:underline;cursor:pointer">browse<input id="modFile" type="file" accept=".mod,.json,.txt" multiple hidden></label><br><small>Mods can contain items, NPCs, weather, maps and scripts. Only load scripted mods you trust.</small></div>
     <div id="modList"></div>
+  </div>
+</div>
+
+<div id="mp" class="panel hidden" style="width:min(620px,94vw)">
+  <div class="phead"><h2>Multiplayer</h2><button class="x" data-close="mp">✕</button></div>
+  <div class="pbody" id="mpBody">
+    <div class="srow"><label>Your name</label><input type="text" id="mpName" maxlength="18" autocomplete="off"></div>
+    <div id="mpLobby">
+      <div style="display:flex;gap:10px;margin:16px 0"><button class="btn red" id="mpCreate" style="flex:1;padding:14px;font-size:15px">Create room</button></div>
+      <div style="display:flex;gap:10px"><input type="text" id="mpJoinCode" placeholder="Room code" maxlength="6" autocomplete="off" style="flex:1;background:#1a1b20;color:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;font:inherit;font-size:18px;letter-spacing:4px;text-transform:uppercase"><button class="btn" id="mpJoin" style="padding:0 26px;font-size:15px">Join</button></div>
+      <p style="color:var(--dim);font-size:12px;margin-top:14px;line-height:1.6">Up to 8 players, VR and desktop together. The host runs the NPCs and physics, and everyone shares the same world, blood and ragdolls. The host's mods load automatically when you join.</p>
+    </div>
+    <div id="mpRoom" class="hidden">
+      <div style="display:flex;align-items:center;gap:14px;margin:14px 0"><div style="font-size:12px;color:var(--dim)">ROOM CODE</div><div id="mpCode" style="font-size:36px;font-weight:900;letter-spacing:6px;color:#fff"></div><button class="btn" id="mpCopy">Copy</button><span style="flex:1"></span><span id="mpRole" style="font-size:12px;color:var(--dim)"></span></div>
+      <div id="mpPlayers" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div style="margin-top:14px;display:flex;gap:8px"><button class="btn red" id="mpLeave">Leave room</button></div>
+    </div>
+    <div id="mpStatus" style="margin-top:12px;font-size:13px;color:#ff8a7a"></div>
   </div>
 </div>
 
@@ -185,6 +205,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="pause" class="hidden"><div id="pauseBox"><h2>PAUSED</h2>
   <button class="btn" id="pResume">Resume</button>
   <button class="btn" id="pSettings">Settings</button>
+  <button class="btn" id="pMP">Multiplayer</button>
   <button class="btn" id="pMods">Mods</button>
   <button class="btn" id="pControls">Controls</button>
   <button class="btn red" id="pMenu">Main menu</button></div></div>
@@ -340,6 +361,7 @@ const AU = {
   }
 };
 let camWorldPos = V3(), camWorldQuat = new THREE.Quaternion();
+const NET = { active: false, isHost: false, isClient: false, userAction: false };
 
 // ============================================================ RENDERER / SCENE
 const canvas = $('game');
@@ -1264,6 +1286,8 @@ function updatePools(dt) { for (const p of POOLS) { if (p.r < p.max) { p.r += p.
 
 // ---------------------------------------------------- explosions
 function explode(pos, power = 1, radius = 5, opts = {}) {
+  if (NET.isClient && !opts.fx) { if (opts.user || NET.userAction) NET.send({ t: 'boom', to: 'host', p: arr(pos), w: power, r: radius, c: opts.cluster || 0 }); return; }
+  if (NET.isHost) NET.send({ t: 'fx', k: 'boom', p: arr(pos), w: power, r: radius });
   AU.play('explosion', pos, Math.min(2, .6 + power * .5)); lightFlash(V3(pos.x, pos.y + 1, pos.z), true);
   shake(Math.min(1.2, power * 1.4 / (1 + camWorldPos.distanceTo(pos) * .08)));
   for (let i = 0; i < 6 + power * 6; i++) sprite('flash', V3(pos.x + rand(-.5, .5) * power, pos.y + rand(0, 1) * power, pos.z + rand(-.5, .5) * power), rand(1.5, 3) * power, rand(.25, .5), { grow: 1.5, vel: V3(rand(-3, 3), rand(1, 5), rand(-3, 3)), color: pick(['#ffffff', '#ffd27a', '#ff9a3a']) });
@@ -1272,8 +1296,8 @@ function explode(pos, power = 1, radius = 5, opts = {}) {
   for (let i = 0; i < 30 * power; i++) DUST.spawn(V3(pos.x, pos.y + .1, pos.z), V3(rand(-1, 1), rand(.4, 1.5), rand(-1, 1)).multiplyScalar(rand(3, 10)), rand(.02, .06), rand(1, 2.5), pick(['#5a5048', '#3a342e', '#7a7068']));
   if (pos.y < 1.5) addScorch(pos, radius * .9);
   // damage NPCs
-  for (const n of [...G.npcs]) n.explosion(pos, power, radius);
-  for (const p of [...G.props]) {
+  if (!opts.fx) for (const n of [...G.npcs]) n.explosion(pos, power, radius);
+  if (!opts.fx) for (const p of [...G.props]) {
     const d = p.pos.distanceTo(pos); if (d > radius * 1.5) continue; const f = (1 - d / (radius * 1.5)) * 18 * power / Math.max(0.5, Math.sqrt(p.def.mass) * .4);
     _v1.subVectors(p.pos, pos).normalize(); _v1.y += .5; p.vel.addScaledVector(_v1, f); p.av.set(rand(-10, 10), rand(-10, 10), rand(-10, 10)); p.frozen = false;
     if (p.def.expl && d < radius * .7 && !p.exploding) { p.exploding = true; p.fuse = rand(.05, .25); }
@@ -1281,7 +1305,7 @@ function explode(pos, power = 1, radius = 5, opts = {}) {
   }
   const pd = player.pos.distanceTo(pos); if (pd < radius) { player.damage((1 - pd / radius) * 90 * power, pos); _v1.subVectors(player.pos, pos).normalize(); player.vel.addScaledVector(_v1, (1 - pd / radius) * 12 * power); }
   G.hooks.hit.forEach(f => { try { f({ type: 'explosion', pos, power, radius }); } catch (e) { } });
-  if (opts.cluster) for (let i = 0; i < opts.cluster; i++) setTimeout(() => explode(V3(pos.x + rand(-4, 4), .2, pos.z + rand(-4, 4)), power * .6, radius * .6), 250 + i * 140);
+  if (opts.cluster && !opts.fx) for (let i = 0; i < opts.cluster; i++) setTimeout(() => explode(V3(pos.x + rand(-4, 4), .2, pos.z + rand(-4, 4)), power * .6, radius * .6), 250 + i * 140);
 }
 let shakeAmt = 0; function shake(a) { shakeAmt = Math.min(1.5, shakeAmt + a); }
 function updateFX(dt) {
@@ -1540,7 +1564,7 @@ class NPC {
   // ------------------------------------------------ state transitions
   goRagdoll(dur = 3) { if (!this.ragdoll) { this.ragdoll = true; this.free.fill(true); } this.ragT = Math.max(this.ragT, dur); this.attackT = -1; }
   die(cause) {
-    if (!this.alive) return; this.alive = false; this.hp = 0; this.goRagdoll(999); this.deadT = 0; this.state = 'dead'; G.killCount++;
+    if (!this.alive) return; if (this.puppet && !this._netDie) return; this.alive = false; this.hp = 0; this.goRagdoll(999); this.deadT = 0; this.state = 'dead'; G.killCount++;
     AU.play('flesh', this.p[J.neck], 1); setTimeout(() => AU.play('scream', this.p[J.head].y > -40 ? this.p[J.head] : this.p[J.neck], 1), 60);
     if (this.weapon && this.weapon.parent === this.group) { const w = this.weapon; this.group.remove(w); const it = spawnItem(this.weaponDef.id, this.p[J.rHa].clone(), { vel: V3(rand(-1, 1), 2, rand(-1, 1)), noSound: true }); if (it) it.ammo = Math.min(this.ammo, it.def.gun?.mag ?? 0); this.weapon = null; }
     setTimeout(() => { if (G.npcs.includes(this) && GORE() > 0) { const pc = this.p[J.pelvis]; if (pc.y < 0.6 || groundAt(pc.x, pc.z, pc.y) > 0) this.pool = bloodPool(pc, new THREE.Color(this.blood), rand(.6, 1.1) * this.scale * (GORE() > 1 ? 1.4 : 1)); } }, 1800);
@@ -1551,6 +1575,7 @@ class NPC {
   // ------------------------------------------------ damage
   boneOf(name) { return this.bones.find(b => b.n === name); }
   damage(info) {
+    if (this.puppet) { NET.puppetHit(this, info); return; }
     // info: {dmg, bone, point, dir, sharp, sever, byPlayer, knock, kind:'bullet'|'melee'|'blast'}
     if (this.frozen && info.kind !== 'blast') { }
     const B = info.bone; const gore = GORE(); this.lastHurt = G.time;
@@ -1593,8 +1618,10 @@ class NPC {
     if (this.ragdoll && B) { this.impulse(B.b, imp); this.impulse(B.a, imp.clone().multiplyScalar(.5)); }
     if (info.byPlayer) hitMarker(!this.alive);
     G.hooks.hit.forEach(f => { try { f(Object.assign({ npc: this, type: info.kind }, info)); } catch (e) { } });
+    if (NET.isHost) NET.hfx(this, info);
   }
   goCritical() {
+    if (this.puppet) return;
     this.critical = true; this.speedMul = Math.min(this.speedMul, .45); this.limp[1] = Math.max(this.limp[1], .45); this.limp[-1] = Math.max(this.limp[-1], .3);
     this.bleedRate += 1.2; this.goRagdoll(rand(2.5, 4.5));
     if (!this.cfg.dummy && !this.cfg.robot) AU.play(this.cfg.zombie ? 'groan' : 'scream', this.p[0], .7);
@@ -1617,7 +1644,7 @@ class NPC {
   clearWounds() { this.wounds.forEach(w => w.parent && w.parent.remove(w)); this.wounds.length = 0; this.emitters = this.emitters.filter(e => e.stump); }
   subtree(bi) { const set = new Set([BONES[bi].b]); const bones = [bi]; let changed = true; while (changed) { changed = false; BONES.forEach((B, i) => { if (!bones.includes(i) && B.parent != null && bones.includes(B.parent)) { bones.push(i); set.add(B.b); changed = true; } }); } return { set, bones }; }
   sever(B, dir) {
-    if (this.severed[B.n]) return; this.severed[B.n] = true;
+    if (this.severed[B.n]) return; this.severed[B.n] = true; (this.sevOrder || (this.sevOrder = [])).push(B.bi);
     const a = B.a; const { set, bones } = this.subtree(B.bi);
     // clone joint particle a
     const ni = this.p.length; this.p.push(this.p[a].clone()); this.prev.push(this.prev[a].clone()); this.free.push(true); this.pin.push(null); this.flinch.push(V3()); this.prad.push(.05);
@@ -1657,7 +1684,7 @@ class NPC {
     if (this.alive && this.team === 'civ') this.fleeFrom(this.root);
   }
   explodeHead(dir) {
-    const B = this.bones[0]; if (this.severed.head) return; this.severed.head = true; this.headless = true; B.g.visible = false;
+    const B = this.bones[0]; if (this.severed.head) return; this.severed.head = true; this.headless = true; this.headExploded = true; B.g.visible = false; (this.sevOrder || (this.sevOrder = [])).push(0);
     const hp = this.p[J.head].clone(); const g = GORE();
     bleed(hp, dir || V3(0, 1, 0), 7 * g, this.blood, 1.1, 4.5);
     for (let i = 0; i < 14 * g; i++) spawnGib(hp, V3(rand(-3, 3), rand(.5, 4), rand(-3, 3)).addScaledVector(dir || V3(), 3), Math.random() < .35 ? 'bone' : 'flesh', rand(.015, .045), this.blood);
@@ -1682,7 +1709,7 @@ class NPC {
   }
   fleeFrom(pt) { this.state = 'flee'; this.fleeT = rand(4, 8); this.fleePt = pt.clone(); if (this.screamCD <= 0 && !this.cfg.dummy) { AU.play('scream', this.p[0], .4); this.screamCD = 3; } }
   enemies() { const tl = this.berserk ? ['player', 'ally', 'civ', 'hostile', 'zombie'] : (TEAMS[this.team] || []); return tl; }
-  targetPos(t) { return t === player ? player.chestPos() : t.p[J.neck].clone().lerp(t.p[J.pelvis], .4); }
+  targetPos(t) { return t === player ? player.chestPos() : t.isAvatar ? t.chestPos() : t.p[J.neck].clone().lerp(t.p[J.pelvis], .4); }
   // ------------------------------------------------ AI + update
   update(dt) {
     this.screamCD -= dt; this.cool -= dt;
@@ -1700,6 +1727,7 @@ class NPC {
         if (e.drip) BLOOD.spawn(wp, wn.multiplyScalar(.2).add(V3(0, -.1, 0)), rand(.004, .008), 2, this.blood); else bloodSquirt(wp, wn, this.blood);
       }
     }
+    if (this.puppet) { NET.puppetNPC(this, dt); this.updateMeshes(); return; }
     if (this.frozen) { this.updateMeshes(); return; }
     if (this.alive && !this.ragdoll) this.updateAI(dt);
     if (this.ragdoll) {
@@ -1738,8 +1766,9 @@ class NPC {
       if (tl.length) {
         let best = null, bd = 45;
         if (tl.includes('player') && !player.dead) { const d = player.pos.distanceTo(pos); if (d < bd) { best = player; bd = d; } }
+        if (tl.includes('player') && NET.active) for (const a of NET.avatars.values()) { if (a.dead) continue; const d = a.pos.distanceTo(pos); if (d < bd) { best = a; bd = d; } }
         for (const n of G.npcs) { if (n === this || !n.alive || !(tl.includes(n.team) || this.berserk && n.team !== 'none')) continue; const d = n.root.distanceTo(pos); if (d < bd) { bd = d; best = n; } }
-        if (this.target && (this.target === player ? player.dead : !this.target.alive)) this.target = null;
+        if (this.target && (this.target === player ? player.dead : !this.target.alive || (this.target.isAvatar && !NET.avatars.has(this.target.id)))) this.target = null;
         if (best && (!this.target || bd < this.root.distanceTo(this.target === player ? player.pos : this.target.root) - 3)) this.target = best;
       }
       if (this.team === 'civ' && this.state !== 'flee') { // civilians flee from nearby hostile stuff
@@ -1807,6 +1836,7 @@ class NPC {
   }
   meleeHit(t, tp) {
     const md = this.weaponDef?.melee; const dmg = md ? md.dmg * .9 : this.cfg.zombie ? 22 : 12;
+    if (t.isAvatar) { NET.send({ t: 'pdmg', to: t.id, d: Math.round(dmg), p: arr(this.p[J.head]) }); AU.play(md && md.sharp ? 'blade' : 'punch', t.chestPos(), .8); return; }
     if (t === player) { player.damage(dmg, this.p[J.head]); AU.play(md && md.sharp ? 'blade' : 'thud', player.pos, .8); if (this.cfg.zombie) bleed(player.chestPos(), V3(0, .5, 0), 1, S.bloodColor); return; }
     const B = pick(t.bones.filter(b => b.g.visible)); const pt = t.p[B.b].clone().lerp(t.p[B.a], .5); const dir = _v1.subVectors(pt, this.p[J.rHa]).normalize().clone();
     t.damage({ dmg, bone: B, point: pt, dir, kind: 'melee', sharp: md ? md.sharp : this.cfg.zombie, knock: md && md.heavy ? 1.5 : .3, attacker: this });
@@ -1836,8 +1866,9 @@ function rayCapsule(o, d, a, b, r) {
   if (h >= 0 && A > 1e-8) { const t = (-B - Math.sqrt(h)) / A; const y = baoa + t * bard; if (y > 0 && y < baba && t > 0) return t; }
   const t1 = raySphere(o, d, a, r), t2 = raySphere(o, d, b, r); if (t1 == null) return t2; if (t2 == null) return t1; return Math.min(t1, t2);
 }
-function spawnNPC(id, pos, yaw) {
+function spawnNPC(id, pos, yaw, opts = {}) {
   const def = ITEMS.get(id); if (!def) return null;
+  if (NET.isClient && !opts.netApply) { if (opts.user || NET.userAction) NET.send({ t: 'spawn', to: 'host', d: id, p: arr(pos), y: yaw ?? null }); return null; }
   const alive = G.npcs.filter(n => n.alive).length; if (alive >= S.maxNPC) { toast(`NPC limit reached (${S.maxNPC}) — raise it in Settings`); return null; }
   const dead = G.npcs.filter(n => !n.alive); if (dead.length > S.maxNPC) dead[0].remove();
   const n = new NPC(def, pos, yaw ?? rand(0, 6.28)); G.npcs.push(n); G.hooks.spawn.forEach(f => { try { f(n); } catch (e) { } }); return n;
@@ -1857,12 +1888,13 @@ class WorldItem {
     this.mass = Math.max(.05, def.mass || 1); this.I = this.mass * this.radius * this.radius * .4 + 1e-4;
     this.held = null; this.frozen = false; this.sleep = 0; this.scaleK = 1;
     this.ammo = def.gun ? def.gun.mag : 0; this.fuse = def.expl ? def.expl.fuse : 0; this.armed = false; this.exploding = false;
-    this.lastHitT = 0; this.thrownBy = null; this.stuck = null; this.obj.userData.item = this;
+    this.lastHitT = 0; this.thrownBy = null; this.stuck = null; this.obj.userData.item = this; this.local = !!opts.local;
     if (def.expl && def.expl.mode === 'c4') { this.led = this.obj.children.find(m => m.material.emissive && m.material.emissive.r > 0); }
   }
   setScale(k) { k = clamp(k, .2, 6); this.scaleK = k; this.obj.scale.setScalar(k); this.radius = Math.max(this.size.x, this.size.y, this.size.z) * .5 * k; this.mass = this.def.mass * k * k * k; this.I = this.mass * this.radius * this.radius * .4 + 1e-4; this.sleep = 0; }
   wake() { this.sleep = 0; }
   update(dt) {
+    if (this.puppet) { NET.puppetProp(this, dt); return; }
     if (this.def.expl) this.updateExplosive(dt);
     if (this.held || this.frozen || this.stuck || this.stashed) return;
     if (this.sleep > .6) return;
@@ -1941,12 +1973,13 @@ class WorldItem {
   stickTo(n, B) { this.stuck = { n, B }; B.g.updateMatrixWorld(); B.g.attach(this.obj); this.vel.set(0, 0, 0); this.av.set(0, 0, 0); AU.play('squelch', this.pos, .8); }
   unstick() { if (!this.stuck) return; scene.attach(this.obj); const { n, B } = this.stuck; this.stuck = null; if (GORE() > 0) bleed(this.obj.getWorldPosition(V3()), V3(0, .5, 0), 1.5, n.blood); }
   smash(dir) {
+    if (this.puppet) { NET.send({ t: 'phit', to: 'host', id: this.pid, p: arr(this.pos), d: arr(dir || V3(0, -1, 0)), dmg: 200 }); return; }
     if (this.dead) return; this.dead = true; const c = this.def.prop.splat; AU.play('splat', this.pos, 1);
     for (let i = 0; i < 40; i++) BLOOD.spawn(this.pos, V3(rand(-1, 1), rand(0, 1.5), rand(-1, 1)).multiplyScalar(rand(1, 4)).addScaledVector(dir, 2), rand(.008, .016), 2, c);
     for (let i = 0; i < 10; i++) spawnGib(this.pos, V3(rand(-3, 3), rand(1, 4), rand(-3, 3)), 'flesh', rand(.03, .07) * this.scaleK, Math.random() < .5 ? c : (this.def.prop.mat === 'melon' ? '#2f6e2a' : '#c86a1a'));
     this.remove();
   }
-  shatter() { if (this.dead) return; this.dead = true; AU.play('ric', this.pos, .6); const c = this.def.model[0].c; for (let i = 0; i < 12; i++) spawnGib(this.pos, V3(rand(-2, 2), rand(1, 3), rand(-2, 2)), 'glass', rand(.01, .025), c); this.remove(); }
+  shatter() { if (this.puppet) return; if (this.dead) return; this.dead = true; AU.play('ric', this.pos, .6); const c = this.def.model[0].c; for (let i = 0; i < 12; i++) spawnGib(this.pos, V3(rand(-2, 2), rand(1, 3), rand(-2, 2)), 'glass', rand(.01, .025), c); this.remove(); }
   updateExplosive(dt) {
     const e = this.def.expl;
     if (this.exploding) { this.fuse -= dt; if (this.fuse <= 0) this.detonate(); return; }
@@ -1960,9 +1993,10 @@ class WorldItem {
     if (e.mode === 'prox' && !this.held && this.armed !== true && this.sleep > .5) { this.armed = true; AU.play('beep', this.pos, .5); }
   }
   arm() { const e = this.def.expl; if (!e || this.armed === true) return; this.armed = true; AU.play(e.mode === 'c4' ? 'beep' : 'pin', this.obj.getWorldPosition(V3()), .7); if (e.mode === 'timer' || e.mode === 'c4') this.fuse = e.fuse; toast(`${this.def.name} armed${e.fuse ? ` — ${e.fuse}s` : ''}`); }
-  detonate() { if (this.dead) return; this.dead = true; const p = this.obj.getWorldPosition(V3()); const e = this.def.expl; if (this.held) dropHeld(this.held, this); this.remove(); explode(p, e.power * this.scaleK, e.radius * this.scaleK, e); }
+  detonate() { if (this.puppet) return; if (this.dead) return; this.dead = true; const p = this.obj.getWorldPosition(V3()); const e = this.def.expl; if (this.held) dropHeld(this.held, this); this.remove(); explode(p, e.power * this.scaleK, e.radius * this.scaleK, Object.assign({ user: this.local }, e)); }
   remove() { this.dead = true; if (this.stuck) this.stuck = null; this.obj.parent && this.obj.parent.remove(this.obj); const i = G.props.indexOf(this); if (i >= 0) G.props.splice(i, 1); if (this.held) dropHeld(this.held, this, true); }
   bulletHit(point, dir, dmg) {
+    if (this.puppet) { NET.send({ t: 'phit', to: 'host', id: this.pid, p: arr(point), d: arr(dir), dmg: q2(dmg) }); for (let i = 0; i < 6; i++) SPARK.spawn(point, V3(rand(-1, 1), rand(-.2, 1), rand(-1, 1)).multiplyScalar(3), .005, .3, '#ffd27a'); return; }
     this.wake(); this.frozen = false; const imp = Math.min(30, dmg * .06); this.vel.addScaledVector(dir, imp / Math.max(.3, this.mass) * 2); this.av.add(V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(imp * 2 / Math.max(.3, this.mass)));
     if (this.def.prop && this.def.prop.splat) return this.smash(dir);
     if (this.def.prop && this.def.prop.glass) return this.shatter();
@@ -1975,7 +2009,8 @@ class WorldItem {
 function distPointSeg(p, a, b) { const ab = _v3.subVectors(b, a); const t = clamp(_v4.subVectors(p, a).dot(ab) / Math.max(ab.lengthSq(), 1e-8), 0, 1); return _v4.copy(a).addScaledVector(ab, t).distanceTo(p); }
 function spawnItem(id, pos, opts = {}) {
   const def = typeof id === 'string' ? ITEMS.get(id) : id; if (!def) return null;
-  if (def.type === 'npc') return spawnNPC(def.id, pos, opts.yaw);
+  if (def.type === 'npc') return spawnNPC(def.id, pos, opts.yaw, opts);
+  if (NET.isClient && !opts.local && !opts.netApply) { if (opts.user || NET.userAction) NET.send({ t: 'spawn', to: 'host', d: def.id, p: arr(pos), v: opts.vel ? arr(opts.vel) : null }); return null; }
   if (G.props.length > 400) { const o = G.props.find(p => !p.held); o && o.remove(); }
   const it = new WorldItem(def, pos, opts); G.props.push(it);
   if (!opts.noSound) { AU.play('spawn', pos, .5); for (let i = 0; i < 10; i++) SPARK.spawn(pos, V3(rand(-1, 1), rand(0, 1), rand(-1, 1)), .004, .35, '#9fd8ff'); }
@@ -2004,12 +2039,12 @@ function updateProps(dt) {
 
 // ============================================================ PROJECTILES
 const PROJ = [];
-function launchProjectile(kind, pos, dir, owner, power = 1) {
+function launchProjectile(kind, pos, dir, owner, power = 1, fx = false) {
   const g = new THREE.Group();
   if (kind === 'rocket') { const m = new THREE.Mesh(new THREE.ConeGeometry(.045, .3, 10), mat('#4a4f3a', .3, .5)); m.rotation.x = -PI / 2; g.add(m); const f = new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb040, toneMapped: false })); f.position.z = .17; g.add(f); }
   else { const m = new THREE.Mesh(new THREE.SphereGeometry(.035, 10, 8), mat('#3a3d2a', .4, .5)); g.add(m); }
   g.position.copy(pos); g.lookAt(pos.clone().add(dir)); scene.add(g);
-  PROJ.push({ kind, g, vel: dir.clone().multiplyScalar(kind === 'rocket' ? 38 : 24), owner, life: 8, power });
+  PROJ.push({ kind, g, vel: dir.clone().multiplyScalar(kind === 'rocket' ? 38 : 24), owner, life: 8, power, fx });
 }
 function updateProjectiles(dt) {
   for (let i = PROJ.length - 1; i >= 0; i--) {
@@ -2020,7 +2055,7 @@ function updateProjectiles(dt) {
     const w = rayWorld(from, dir, len); if (w) hitT = w.t;
     for (const n of G.npcs) { if (n === p.owner) continue; const h = n.hitRay(from, dir, hitT ?? len); if (h) hitT = h.t; }
     for (const it of G.props) { if (it.held || it.stashed) continue; const t = raySphere(from, dir, it.pos, it.radius * .8); if (t != null && t < (hitT ?? len)) hitT = t; }
-    if (hitT != null || p.life <= 0) { const at = from.addScaledVector(dir, hitT ?? 0); scene.remove(p.g); PROJ.splice(i, 1); explode(at, p.power, 5 * p.power); continue; }
+    if (hitT != null || p.life <= 0) { const at = from.addScaledVector(dir, hitT ?? 0); scene.remove(p.g); PROJ.splice(i, 1); if (!p.fx) explode(at, p.power, 5 * p.power); continue; }
     p.g.position.add(step); p.g.lookAt(p.g.position.clone().add(dir));
   }
 }
@@ -2030,25 +2065,29 @@ function castShot(o, d, maxT, shooter) {
   let best = null; const w = rayWorld(o, d, maxT); if (w) best = { t: w.t, kind: 'world', n: w.n, box: w.box };
   for (const n of G.npcs) { if (n === shooter) continue; const h = n.hitRay(o, d, best ? best.t : maxT); if (h) best = { t: h.t, kind: 'npc', npc: n, bone: h.bone }; }
   for (const it of G.props) { if (it.held || it.stashed) continue; const t = raySphere(o, d, it.obj.getWorldPosition(_v1), it.radius * (it.ball ? 1 : .55)); if (t != null && t < (best ? best.t : maxT)) best = { t, kind: 'prop', item: it }; }
-  if (shooter !== player && !player.dead && !G.inVRNoBody) { const pc = player.chestPos(); const t = rayCapsule(o, d, V3(player.pos.x, player.pos.y + .1, player.pos.z), pc.setY(player.pos.y + player.height - .1), .28); if (t != null && t < (best ? best.t : maxT)) best = { t, kind: 'player' }; }
+  if (shooter !== player && shooter !== 'fx' && NET.active) for (const a of NET.avatars.values()) { if (a.dead) continue; const t = rayCapsule(o, d, V3(a.pos.x, a.pos.y + .1, a.pos.z), a.chestPos().setY(a.headP.y), .28); if (t != null && t < (best ? best.t : maxT)) best = { t, kind: 'rplayer', av: a }; }
+  if (shooter !== player && shooter !== 'fx' && !player.dead && !G.inVRNoBody) { const pc = player.chestPos(); const t = rayCapsule(o, d, V3(player.pos.x, player.pos.y + .1, player.pos.z), pc.setY(player.pos.y + player.height - .1), .28); if (t != null && t < (best ? best.t : maxT)) best = { t, kind: 'player' }; }
   return best;
 }
-function fireGun(def, muzzle, dir, shooter) {
-  const gun = def.gun; const byPlayer = shooter === player;
+function fireGun(def, muzzle, dir, shooter, opts = {}) {
+  const gun = def.gun; const byPlayer = shooter === player; const fx = !!opts.fx;
+  if (NET.active && !fx && (byPlayer || NET.isHost)) NET.shotFx(def, muzzle, dir);
   G.lastShot = G.time; G.lastShotPos = muzzle.clone();
   AU.play(gun.sound || 'rifle', muzzle, byPlayer ? 1 : .8);
   if (!gun.laser) { sprite('flash', muzzle.clone().addScaledVector(dir, .05), rand(.18, .3) * (gun.pellets ? 1.6 : 1), .05); lightFlash(muzzle); sprite('smoke', muzzle, .12, .8, { grow: 3, vel: dir.clone().multiplyScalar(.6).add(V3(0, .3, 0)), color: '#aaa', op: .35 }); }
-  if (gun.proj) { launchProjectile(gun.proj, muzzle.clone().addScaledVector(dir, .1), dir.clone().add(V3(0, gun.proj === 'grenade' ? .08 : 0, 0)).normalize(), shooter, gun.power || 1); return; }
+  if (gun.proj) { if (NET.isClient && byPlayer) NET.send({ t: 'proj', to: 'host', d: def.id, m: arr(muzzle.clone().addScaledVector(dir, .1)), v: arr(dir.clone().add(V3(0, gun.proj === 'grenade' ? .08 : 0, 0)).normalize()) }); launchProjectile(gun.proj, muzzle.clone().addScaledVector(dir, .1), dir.clone().add(V3(0, gun.proj === 'grenade' ? .08 : 0, 0)).normalize(), shooter, gun.power || 1, fx || NET.isClient); return; }
   const pellets = gun.pellets || 1;
   for (let k = 0; k < pellets; k++) {
     const sp = gun.spread * (byPlayer && player.ads ? .35 : 1);
     const d = dir.clone().add(V3(rand(-sp, sp), rand(-sp, sp), rand(-sp, sp))).normalize();
     let o = muzzle.clone(), dmg = gun.dmg, pen = gun.pen || 0, last = null; let travelled = 0;
     for (let seg = 0; seg < 6; seg++) {
-      const h = castShot(o, d, 300 - travelled, shooter);
+      const h = castShot(o, d, 300 - travelled, fx ? 'fx' : shooter);
       if (!h) { last = o.clone().addScaledVector(d, 300 - travelled); break; }
       const pt = o.clone().addScaledVector(d, h.t); last = pt;
-      if (h.kind === 'npc') {
+      if (fx && h.kind !== 'world') break;
+      if (h.kind === 'rplayer') { NET.send({ t: 'pdmg', to: h.av.id, d: Math.round(dmg * .45), p: arr(muzzle) }); }
+      else if (h.kind === 'npc') {
         h.npc.damage({ dmg, bone: h.bone, point: pt, dir: d, kind: 'bullet', knock: gun.knock || .3, sever: gun.sever && dmg > 100, byPlayer, attacker: shooter, from: muzzle });
         if (pen-- > 0) { o = pt.clone().addScaledVector(d, .35 * h.npc.scale); travelled += h.t + .35; dmg *= .7; continue; }
       } else if (h.kind === 'prop') { h.item.bulletHit(pt, d, dmg); }
@@ -2091,7 +2130,8 @@ const deskHand = makeHand(dHand, 'right', false);
 const inventory = [null, null, null, null, null, null]; let invIdx = 0;
 function heldMesh(h) { return h.held ? h.held.obj : null; }
 function holdItem(h, it) {
-  if (!it || it.dead) return; if (it.held && it.held !== h) releaseFrom(it.held);
+  if (!it || it.dead) return;
+  if (it.puppet) it = NET.takeProp(it); if (it.held && it.held !== h) releaseFrom(it.held);
   if (it.stuck) it.unstick();
   it.held = h; h.held = it; it.frozen = false; it.sleep = 0; it.pull = null;
   h.obj.add(it.obj); it.obj.position.set(0, 0, 0); it.obj.quaternion.identity();
@@ -2099,11 +2139,13 @@ function holdItem(h, it) {
   if (it.def.type === 'melee' && !h.isVR) { it.obj.position.set(0, 0, 0); it.obj.rotation.set(.9, 0, 0); }
   if ((it.def.type === 'prop' || it.def.type === 'explosive') && !h.isVR) { it.obj.position.set(0, 0, -.15); }
   h.prevA = null; h.hits.clear(); AU.play('ui', camWorldPos, .5);
+  return it;
 }
 function releaseFrom(h) { if (!h.held) return; const it = h.held; h.held = null; it.held = null; scene.attach(it.obj); return it; }
-function dropHeld(h, it, silent) { if (h.held !== it) return; releaseFrom(h); const ii = inventory.indexOf(it); if (ii >= 0 && !h.isVR) inventory[ii] = null; }
+function dropHeld(h, it, silent) { if (h.held !== it) return; releaseFrom(h); if (it.local && NET.isClient && !silent && !it.dead) { NET.dropItem(it, V3(), V3()); it.remove(); } const ii = inventory.indexOf(it); if (ii >= 0 && !h.isVR) inventory[ii] = null; }
 function throwHeld(h, vel, av) {
   const it = releaseFrom(h); if (!it) return; if (!h.isVR) { const ii = inventory.indexOf(it); if (ii >= 0) inventory[ii] = null; }
+  if (it.local && NET.isClient) { NET.dropItem(it, vel, av); it.remove(); AU.play('swing', camWorldPos, .5); updateHUD(); return; }
   it.vel.copy(vel); it.av.copy(av || V3()); it.thrownBy = player; it.sleep = 0; it.lastHitT = 0;
   if (it.def.expl && it.def.expl.mode === 'impact') it.armed = true;
   AU.play('swing', it.pos, .5); updateHUD();
@@ -2127,9 +2169,9 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyZ') undoSpawn();
   if (e.code === 'KeyT') { if (deskHand.held && deskHand.held.def.expl) deskHand.held.arm(); else useSecondary(deskHand); }
   if (e.code === 'KeyH') { G.hideHUD = !G.hideHUD; $('hud').style.opacity = G.hideHUD ? 0 : 1; }
-  if (e.code === 'KeyN') { const id = lastNPCId || 'npc_civ_0'; const p = aimPoint(8); spawnNPC(id, V3(p.x, 0, p.z), Math.atan2(player.pos.x - p.x, player.pos.z - p.z)); }
+  if (e.code === 'KeyN') { const id = lastNPCId || 'npc_civ_0'; const p = aimPoint(8); spawnNPC(id, V3(p.x, 0, p.z), Math.atan2(player.pos.x - p.x, player.pos.z - p.z), { user: true }); }
   if (e.code.startsWith('Digit')) { const d = +e.code.slice(5); if (d >= 1 && d <= 6) selectSlot(d - 1); }
-  for (const k in G.keybinds) if (e.code === k || e.key === k) { try { G.keybinds[k](); } catch (er) { console.warn(er); } }
+  for (const k in G.keybinds) if (e.code === k || e.key === k) { NET.userAction = true; try { G.keybinds[k](); } catch (er) { console.warn(er); } NET.userAction = false; }
 });
 addEventListener('keyup', e => keys[e.code] = false);
 canvas.addEventListener('mousedown', e => {
@@ -2164,19 +2206,21 @@ function deskInteract() {
   if (hn && hn.kind === 'npc' && hn.t < bt) { grabNPC(deskHand, hn.npc, hn.bone.b); return; }
   if (!best) return;
   let slot = inventory[invIdx] ? inventory.indexOf(null) : invIdx;
-  if (slot < 0) { const cur = inventory[invIdx]; releaseFrom(deskHand); cur.vel.copy(d).multiplyScalar(2); inventory[invIdx] = null; slot = invIdx; }
+  if (slot < 0) { throwHeld(deskHand, d.clone().multiplyScalar(2)); inventory[invIdx] = null; slot = invIdx; }
   if (slot !== invIdx) { const cur = inventory[invIdx]; if (cur) { releaseFrom(deskHand); cur.obj.visible = false; cur.stashed = true; scene.remove(cur.obj); } invIdx = slot; }
-  inventory[slot] = best; holdItem(deskHand, best); updateHUD();
+  inventory[slot] = holdItem(deskHand, best) || best; updateHUD();
 }
-function grabNPC(h, n, idx) { n.goRagdoll(999); h.grab = { n, idx }; n.pin[idx] = V3().copy(n.p[idx]); AU.play('thud', n.p[idx], .4); }
+function grabNPC(h, n, idx) { n.goRagdoll(999); h.grab = { n, idx, net: !!n.puppet }; n.pin[idx] = V3().copy(n.p[idx]); AU.play('thud', n.p[idx], .4); }
 function releaseNPC(h, vel) {
   const g = h.grab; if (!g) return; h.grab = null; const n = g.n; n.pin[g.idx] = null; n.ragT = 2.5;
+  if (g.net) { NET.send({ t: 'unpin', to: 'host', id: n.nid, i: g.idx, v: arr(vel || V3()) }); return; }
   if (vel && vel.lengthSq() > 0) for (let i = 0; i < n.p.length; i++) if (n.free[i]) n.prev[i].addScaledVector(vel, -(i === g.idx ? 1 : .6) / 60);
 }
 function removeAimed() {
   const d = camDir(); const h = castShot(camWorldPos, d, 60, player); if (!h) return;
-  if (h.kind === 'npc') h.npc.remove(); else if (h.kind === 'prop') h.item.remove(); AU.play('pop', camWorldPos, .5);
+  userRemove(h.kind === 'npc' ? h.npc : h.kind === 'prop' ? h.item : null); AU.play('pop', camWorldPos, .5);
 }
+function userRemove(o) { if (!o) return; if (o.puppet) NET.send({ t: 'rm', to: 'host', id: o.nid || o.pid }); else o.remove(); }
 function undoSpawn() { const o = G.spawnHistory.pop(); if (!o) return; if (o.remove) o.remove(); AU.play('pop', camWorldPos, .4); }
 let lastNPCId = null;
 // ------------------------------------------------ use / fire
@@ -2216,6 +2260,13 @@ function useTool(h, it) {
     for (const n of G.npcs) for (const B of n.bones) { const d = h.isVR ? distPointSeg(tip, n.p[B.a], n.p[B.b]) : (() => { const t = rayCapsule(o, hd, n.p[B.a], n.p[B.b], B.r * n.scale * 1.4); return t == null ? 99 : t; })(); if (d < bd) { bd = d; best = n; } }
     if (!best) { toast('Get closer to an NPC to inject'); return; }
     const n = best; AU.play('pin', n.p[1], .6);
+    if (n.puppet) { NET.send({ t: 'tool', to: 'host', k: tk, id: n.nid, syr: 1 }); toast('Injected'); return; }
+    applySyringe(tk, n); return;
+  }
+  useRayTool(h, it, tk, hd, o);
+}
+function applySyringe(tk, n) {
+  {
     if (tk === 'heal') { n.hp = n.maxHp; n.bleedRate = 0; n.emitters = n.emitters.filter(e => e.stump); toast('Healed'); }
     if (tk === 'revive') { n.revive(); toast(n.alive ? 'Revived' : 'Too far gone'); }
     if (tk === 'adrenaline') { n.speedMul = 2; n.hp = Math.max(n.hp, n.maxHp); toast('Adrenaline!'); }
@@ -2223,11 +2274,17 @@ function useTool(h, it) {
     if (tk === 'volatile') { toast('Volatile serum — 3 seconds…'); setTimeout(() => { if (G.npcs.includes(n)) explode(n.p[2].clone(), 1, 4); }, 3000); }
     if (tk === 'berserk') { n.berserk = true; n.hp = n.maxHp * 2; toast('Berserk!'); }
     if (tk === 'pacify') { n.team = 'civ'; n.berserk = false; n.target = null; toast('Pacified'); }
-    return;
   }
+}
+function useRayTool(h, it, tk, hd, o) {
   const hit = castShot(o, hd, 120, player); tracer(o.clone().addScaledVector(hd, .3), hit ? o.clone().addScaledVector(hd, hit.t) : o.clone().addScaledVector(hd, 120), { remove: '#ff3030', freeze: '#5ad8ff', push: '#b05aff', ragdoll: '#ffe14a', shrink: '#4aff8a', grow: '#ff8a4a', bleed: '#ff2020' }[tk] || '#fff', .01, .15);
   AU.play('laser', o, .4); if (!hit) return;
   const pt = o.clone().addScaledVector(hd, hit.t);
+  const tgt = hit.kind === 'npc' ? hit.npc : hit.kind === 'prop' ? hit.item : null;
+  if (tgt && tgt.puppet) { NET.send({ t: 'tool', to: 'host', k: tk, id: tgt.nid || tgt.pid, d: arr(hd), p: arr(pt) }); return; }
+  applyToolEffect(tk, hit, hd, pt);
+}
+function applyToolEffect(tk, hit, hd, pt) {
   if (tk === 'remove') { if (hit.kind === 'npc') hit.npc.remove(); else if (hit.kind === 'prop') hit.item.remove(); }
   if (tk === 'freeze') { if (hit.kind === 'npc') { hit.npc.frozen = !hit.npc.frozen; toast(hit.npc.frozen ? 'Frozen' : 'Unfrozen'); } else if (hit.kind === 'prop') { hit.item.frozen = !hit.item.frozen; hit.item.vel.set(0, 0, 0); hit.item.av.set(0, 0, 0); } }
   if (tk === 'push') { if (hit.kind === 'npc') { hit.npc.goRagdoll(3); for (let i = 0; i < hit.npc.p.length; i++) hit.npc.impulse(i, hd.clone().multiplyScalar(14).add(V3(0, 4, 0))); } else if (hit.kind === 'prop') { hit.item.vel.addScaledVector(hd, 25 / Math.sqrt(hit.item.mass)); hit.item.sleep = 0; } }
@@ -2473,7 +2530,7 @@ function updateVR(dt) {
     h.wasGrip = grip;
     if (edge(4, bA)) { if (h.side === 'right') useSecondary(h); else { const o = R && R.held ? null : null; useSecondary(h); } }
     if (edge(5, bB)) { if (h.side === 'left') toggleVRMenu(); else toggleSlowmo(); }
-    if (edge(3, bS)) { if (h.side === 'left') { } else { const d = V3(0, 0, -1).applyQuaternion(h.obj.getWorldQuaternion(_q1)); const o = h.obj.getWorldPosition(V3()); const hit = castShot(o, d, 50, player); if (hit && hit.kind === 'npc') hit.npc.remove(); else if (hit && hit.kind === 'prop') hit.item.remove(); } }
+    if (edge(3, bS)) { if (h.side === 'left') { } else { const d = V3(0, 0, -1).applyQuaternion(h.obj.getWorldQuaternion(_q1)); const o = h.obj.getWorldPosition(V3()); const hit = castShot(o, d, 50, player); if (hit) userRemove(hit.kind === 'npc' ? hit.npc : hit.kind === 'prop' ? hit.item : null); } }
     // recoil visual
     h.kick = Math.max(0, h.kick - dt * 8); if (h.held) { h.held.obj.rotation.x = h.kick * .35; h.held.obj.position.z = .04 + h.kick * .04; }
     // NPC grab target
@@ -2495,7 +2552,7 @@ function vrGrab(h) {
   // force grab
   const d = V3(0, 0, -1).applyQuaternion(h.obj.getWorldQuaternion(_q1)); let pt = null, pd = 10;
   for (const it of G.props) { if (it.held || it.stashed) continue; const t = raySphere(hp, d, it.obj.localToWorld(it.obj.userData.center.clone()), Math.max(.3, it.radius)); if (t != null && t < pd) { pd = t; pt = it; } }
-  if (pt) { h.pull = pt; pt.stuck && pt.unstick(); vibrate(h, .2, 20); }
+  if (pt) { if (pt.puppet) { holdItem(h, pt); vibrate(h, .4, 30); return; } h.pull = pt; pt.stuck && pt.unstick(); vibrate(h, .2, 20); }
 }
 function vrRelease(h) {
   if (h.grab) { releaseNPC(h, handVel(h).multiplyScalar(1.2)); return; }
@@ -2548,10 +2605,10 @@ function vrMenuClick(uv) { const x = uv.x * 1280, y = (1 - uv.y) * 900; for (con
 function vrSpawn(id) {
   const def = ITEMS.get(id); const R = VR.hands.find(h => h.side === 'right') || VR.hands[1];
   const d = camDir(); d.y = 0; d.normalize();
-  if (def.type === 'npc') { const p = camWorldPos.clone().addScaledVector(d, 2.2); p.y = 0; const n = spawnNPC(id, p, Math.atan2(-d.x, -d.z)); if (n) { G.spawnHistory.push(n); lastNPCId = id; } return; }
+  if (def.type === 'npc') { const p = camWorldPos.clone().addScaledVector(d, 2.2); p.y = 0; const n = spawnNPC(id, p, Math.atan2(-d.x, -d.z), { user: true }); if (n) { G.spawnHistory.push(n); lastNPCId = id; } return; }
   const holdable = def.type !== 'prop' && def.mass < 20;
   const pos = camWorldPos.clone().addScaledVector(d, holdable ? .5 : 1.3); pos.y = Math.max(pos.y - .3, .3);
-  const it = spawnItem(id, pos, { vel: V3() }); if (!it) return; G.spawnHistory.push(it);
+  const it = spawnItem(id, pos, { vel: V3(), user: true, local: holdable && R && !R.held && NET.isClient }); if (!it) return; G.spawnHistory.push(it);
   if (holdable && R && !R.held) holdItem(R, it);
 }
 
@@ -2569,6 +2626,7 @@ function updateWrist(dt) {
   g.fillStyle = '#888'; g.font = '700 22px Segoe UI'; g.fillText('HEALTH', 24, 42);
   g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(24, 54, 300, 14); g.fillStyle = player.hp > 35 ? '#e8463a' : '#ff1a1a'; g.fillRect(24, 54, 300 * player.hp / 100, 14);
   if (G.targetTimeScale < 1) { g.fillStyle = '#7fd3ff'; g.font = '900 22px Segoe UI'; g.fillText('SLOW-MO', 350, 66); }
+  if (NET.active) { g.fillStyle = '#9fd8ff'; g.font = '700 20px Segoe UI'; g.textAlign = 'right'; g.fillText(`ROOM ${NET.code} · ${NET.avatars.size + 1}P`, 488, 36); g.textAlign = 'left'; }
   let y = 112; g.font = '600 24px Segoe UI';
   for (const h of VR.hands) { if (!h.held) continue; const it = h.held; g.fillStyle = '#fff'; g.fillText((h.side === 'left' ? 'L: ' : 'R: ') + it.def.name.slice(0, 26), 24, y); if (it.def.gun) { g.fillStyle = it.ammo ? '#ffd27a' : '#ff4a4a'; g.textAlign = 'right'; g.fillText(h.reload > 0 ? 'RELOAD' : it.ammo + '/' + it.def.gun.mag, 488, y); g.textAlign = 'left'; } y += 34; }
   if (VR.toast) { g.fillStyle = '#ff6a5a'; g.font = '600 22px Segoe UI'; wrapText(g, VR.toast.msg, 24, 200, 464, 26, 2); }
@@ -2633,9 +2691,9 @@ function updateHUDFrame() {
   $('cross').style.opacity = player.ads ? 0 : 1;
 }
 // ============================================================ MENUS
-function uiOpen() { return !$('spawn').classList.contains('hidden') || !$('settings').classList.contains('hidden') || !$('mods').classList.contains('hidden') || !$('controls').classList.contains('hidden'); }
-function hideAllPanels() { ['settings', 'mods', 'controls', 'spawn', 'pause'].forEach(id => $(id).classList.add('hidden')); }
-function showPanel(id) { ['settings', 'mods', 'controls'].forEach(x => $(x).classList.toggle('hidden', x !== id)); if (id === 'settings') buildSettings(); if (id === 'mods') renderModList(); if (id === 'controls') buildControls(); }
+function uiOpen() { return !$('mp').classList.contains('hidden') || !$('spawn').classList.contains('hidden') || !$('settings').classList.contains('hidden') || !$('mods').classList.contains('hidden') || !$('controls').classList.contains('hidden'); }
+function hideAllPanels() { ['settings', 'mods', 'controls', 'spawn', 'pause', 'mp'].forEach(id => $(id).classList.add('hidden')); }
+function showPanel(id) { ['settings', 'mods', 'controls', 'mp'].forEach(x => $(x).classList.toggle('hidden', x !== id)); if (id === 'settings') buildSettings(); if (id === 'mods') renderModList(); if (id === 'controls') buildControls(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { $(b.dataset.close).classList.add('hidden'); AU.play('ui'); });
 function setPause(p) {
   if (!G.playing) return; G.paused = p; $('pause').classList.toggle('hidden', !p);
@@ -2643,7 +2701,7 @@ function setPause(p) {
 }
 $('pResume').onclick = () => setPause(false);
 $('pSettings').onclick = () => showPanel('settings'); $('pMods').onclick = () => showPanel('mods'); $('pControls').onclick = () => showPanel('controls');
-$('pMenu').onclick = () => { hideAllPanels(); G.playing = false; G.paused = false; $('menu').classList.remove('hidden'); $('hud').classList.add('hidden'); resetWorld(true); };
+$('pMenu').onclick = () => { if (NET.active) NET.leave(); hideAllPanels(); G.playing = false; G.paused = false; $('menu').classList.remove('hidden'); $('hud').classList.add('hidden'); resetWorld(true); };
 $('bPlay').onclick = () => { AU.init(); startGame(); };
 $('bVR').onclick = () => enterVR();
 $('bMods').onclick = () => showPanel('mods'); $('bSettings').onclick = () => showPanel('settings'); $('bControls').onclick = () => showPanel('controls');
@@ -2726,27 +2784,28 @@ function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;
 $('search').oninput = () => renderGrid();
 function deskSpawn(id) {
   const def = ITEMS.get(id); if (!def) return; const ap = (spawnAim || aimPoint(6)).clone().add(V3(rand(-.4, .4), 0, rand(-.4, .4)));
-  if (def.type === 'npc') { const n = spawnNPC(id, V3(ap.x, groundAt(ap.x, ap.z, ap.y + 1), ap.z), Math.atan2(player.pos.x - ap.x, player.pos.z - ap.z)); if (n) { G.spawnHistory.push(n); lastNPCId = id; AU.play('spawn', ap, .5); } return; }
+  if (def.type === 'npc') { const n = spawnNPC(id, V3(ap.x, groundAt(ap.x, ap.z, ap.y + 1), ap.z), Math.atan2(player.pos.x - ap.x, player.pos.z - ap.z), { user: true }); if (NET.isClient) { lastNPCId = id; AU.play('spawn', ap, .5); } if (n) { G.spawnHistory.push(n); lastNPCId = id; AU.play('spawn', ap, .5); } return; }
   const holdable = ['gun', 'melee', 'tool', 'explosive'].includes(def.type) && def.mass < 20;
   if (holdable && inventory.includes(null)) {
-    const it = spawnItem(id, camWorldPos.clone(), { noSound: true }); G.spawnHistory.push(it);
+    const it = spawnItem(id, camWorldPos.clone(), { noSound: true, local: true }); G.spawnHistory.push(it);
     const slot = inventory[invIdx] ? inventory.indexOf(null) : invIdx; const cur = inventory[invIdx];
     if (slot !== invIdx && cur) { releaseFrom(deskHand); cur.obj.visible = false; cur.stashed = true; scene.remove(cur.obj); }
     invIdx = slot; inventory[slot] = it; holdItem(deskHand, it); updateHUD(); AU.play('spawn', camWorldPos, .4); toast(`${def.name} → slot ${slot + 1}`, 1400); return;
   }
-  const it = spawnItem(id, V3(ap.x, ap.y + .4 + (it2size(def)), ap.z)); if (it) G.spawnHistory.push(it);
+  const it = spawnItem(id, V3(ap.x, ap.y + .4 + (it2size(def)), ap.z), { user: true }); if (it) G.spawnHistory.push(it);
 }
 function it2size(def) { const m = MODEL_CACHE.get(def.id); return m ? m.bbox.getSize(V3()).y * .5 : .3; }
 document.querySelectorAll('#spawnBot [data-act]').forEach(b => b.onclick = () => {
   const a = b.dataset.act;
-  if (a === 'clearBlood') clearBlood(); if (a === 'clearNPC') G.npcs.slice().forEach(n => n.remove()); if (a === 'clearProps') G.props.slice().forEach(p => { if (!inventory.includes(p)) p.remove(); }); if (a === 'clearAll') clearAll();
-  if (a === 'slowmo') toggleSlowmo(); if (a === 'freezeAI') { G.aiFreeze = !G.aiFreeze; toast(G.aiFreeze ? 'AI frozen' : 'AI active'); }
+  if (a === 'clearBlood') clearBlood(); if (a === 'clearNPC') { if (NET.isClient) NET.send({ t: 'clear', to: 'host', w: 'npc' }); else G.npcs.slice().forEach(n => n.remove()); } if (a === 'clearProps') { if (NET.isClient) NET.send({ t: 'clear', to: 'host', w: 'props' }); else G.props.slice().forEach(p => { if (!inventory.includes(p) && !p.held) p.remove(); }); } if (a === 'clearAll') clearAll();
+  if (a === 'slowmo') toggleSlowmo(); if (a === 'freezeAI') { G.aiFreeze = !G.aiFreeze; if (NET.isClient) NET.send({ t: 'af', to: 'host', v: G.aiFreeze ? 1 : 0 }); toast(G.aiFreeze ? 'AI frozen' : 'AI active'); }
   AU.play('ui');
 });
-$('tod').oninput = () => { SKY.tod = +$('tod').value; S.timeOfDay = SKY.tod; saveSettings(); };
-$('cov').oninput = () => { SKY.cover = +$('cov').value; S.cloudCover = SKY.cover; saveSettings(); };
-function clearAll() { G.npcs.slice().forEach(n => n.remove()); G.props.slice().forEach(p => { if (!inventory.includes(p) && !p.held) p.remove(); }); clearBlood(); PROJ.forEach(p => scene.remove(p.g)); PROJ.length = 0; toast('World cleared'); }
-function toggleSlowmo() { G.targetTimeScale = G.targetTimeScale < 1 ? 1 : .25; toast(G.targetTimeScale < 1 ? 'Slow motion' : 'Normal speed', 1000); AU.play('ui', null, .5); }
+$('tod').oninput = () => { SKY.tod = +$('tod').value; S.timeOfDay = SKY.tod; saveSettings(); if (NET.isClient) NET.send({ t: 'tod', to: 'host', v: SKY.tod, c: SKY.cover }); };
+$('cov').oninput = () => { SKY.cover = +$('cov').value; S.cloudCover = SKY.cover; saveSettings(); if (NET.isClient) NET.send({ t: 'tod', to: 'host', v: SKY.tod, c: SKY.cover }); };
+function clearAll(fromNet) {
+  if (NET.isClient && !fromNet) { NET.send({ t: 'clear', to: 'host', w: 'all' }); clearBlood(); return; } G.npcs.slice().forEach(n => n.remove()); G.props.slice().forEach(p => { if (!inventory.includes(p) && !p.held) p.remove(); }); clearBlood(); PROJ.forEach(p => scene.remove(p.g)); PROJ.length = 0; toast('World cleared'); }
+function toggleSlowmo() { G.targetTimeScale = G.targetTimeScale < 1 ? 1 : .25; if (NET.isClient) NET.send({ t: 'ts', to: 'host', v: G.targetTimeScale }); toast(G.targetTimeScale < 1 ? 'Slow motion' : 'Normal speed', 1000); AU.play('ui', null, .5); }
 
 // ============================================================ MOD SYSTEM (.mod files = JSON, optional "script")
 const MODS = []; let currentMod = null; const modStatics = []; const modObjects = [];
@@ -2916,11 +2975,13 @@ function makeComposer() {
 }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
 function resetWorld(attract) {
+  const noSpawn = NET.isClient;
   hands.forEach(h => { if (h.grab) releaseNPC(h); if (h.held) releaseFrom(h); });
   inventory.fill(null); invIdx = 0;
   G.npcs.slice().forEach(n => n.remove()); G.props.slice().forEach(p => p.remove()); PROJ.forEach(p => scene.remove(p.g)); PROJ.length = 0; clearBlood();
   G.spawnHistory.length = 0; G.killCount = 0;
   player.pos.copy(SPAWN); player.vel.set(0, 0, 0); player.yaw = 0; player.pitch = -.05; player.hp = 100; player.dead = false;
+  if (noSpawn) return;
   // starter content
   const S0 = (id, x, y, z, o) => spawnItem(id, V3(x, y, z), Object.assign({ noSound: true }, o || {}));
   [['rifle_1_0', 3.9], ['pistol_0_0', 4.4], ['shotgun_0_0', 4.9], ['sniper_1_0', 5.5], ['melee_katana_0', 6.1], ['melee_machete_0', 6.5]].forEach(([id, x]) => { const it = S0(id, x, 1.0, 31, { quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, PI / 2, PI / 2)) }); if (it) it.sleep = 1; });
@@ -2951,6 +3012,7 @@ function frame() {
     for (let k = 0; k < sub; k++) { for (const n of G.npcs.slice()) n.update(dt / sub); updateProps(dt / sub); }
     updateProjectiles(dt); updateFX(dt);
     for (const f of G.hooks.update) { try { f(dt); } catch (e) { console.warn(e); } }
+    NET.update(rdt);
     if (!G.inVR) updateHUDFrame();
     if (VR.menuOpen) { menuRedraw -= rdt; if (menuRedraw <= 0 && (VRM.dirty)) { drawVRMenu(); menuRedraw = .25; } }
   } else if (!G.playing) {
@@ -2976,8 +3038,286 @@ function frame() {
   resetWorld(true);
   setLoad(1, 'Ready'); setTimeout(() => $('loading').remove(), 250);
   renderer.setAnimationLoop(frame);
-  window.VISCERA_AU = AU; window.VISCERA = { useHeld, tryFire, throwHeld, grabNPC, releaseNPC, MODS, applyMods, drawVRMenu, VR, toggleVRMenu, clearBlood, G, S, ITEMS, spawnItem, spawnNPC, player, explode, MODAPI, SKY, startGame, camera, rig, renderer, scene, hands, deskHand, holdItem, inventory, toggleSpawnMenu, fireGun, frame, updateHUD };
+  window.VISCERA_AU = AU; window.VISCERA = { NET, useHeld, tryFire, throwHeld, grabNPC, releaseNPC, MODS, applyMods, drawVRMenu, VR, toggleVRMenu, clearBlood, G, S, ITEMS, spawnItem, spawnNPC, player, explode, MODAPI, SKY, startGame, camera, rig, renderer, scene, hands, deskHand, holdItem, inventory, toggleSpawnMenu, fireGun, frame, updateHUD };
 })();
+
+// ============================================================ MULTIPLAYER (Firebase Realtime Database, host-authoritative)
+const FB_CONFIG = { apiKey: "AIzaSyAElq6q10gT2OzLo_jySwKYAgULTeiCsx0", authDomain: "riftwood-14a68.firebaseapp.com", databaseURL: "https://riftwood-14a68-default-rtdb.firebaseio.com", projectId: "riftwood-14a68", storageBucket: "riftwood-14a68.firebasestorage.app", messagingSenderId: "640229593114", appId: "1:640229593114:web:eaf7d5fbffc328fc7cc1a3" };
+const FB_VER = '10.12.2';
+const q2 = (x) => Math.round(x * 100) / 100, q3 = (x) => Math.round(x * 1000) / 1000;
+const arr = (v) => [q2(v.x), q2(v.y), q2(v.z)];
+const fromArr = (a) => V3(a[0], a[1], a[2]);
+Object.assign(NET, {
+  fb: null, db: null, code: null, id: null, hostId: null, name: store.get('mpName', 'Player' + randi(100, 999)), avatars: new Map(), npcById: new Map(), propById: new Map(),
+  seq: 1, lastSent: new Map(), sendT: 0, plT: 0, cleanT: 0, unsub: [], shotT: 0, shotN: 0, hfxT: new Map(), pinT: 0, missingDefs: new Set(),
+  async load() {
+    if (this.fb) return;
+    const app = await import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app.js`);
+    this.fb = await import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-database.js`);
+    const a = app.getApps().find(x => x.name === 'viscera') || app.initializeApp(FB_CONFIG, 'viscera');
+    this.db = this.fb.getDatabase(a);
+  },
+  r(p) { return this.fb.ref(this.db, `rooms/VISC-${this.code}/${p}`); },
+  status(t) { const s = $('mpStatus'); if (s) s.textContent = t; },
+  async create() {
+    try {
+      this.status('Connecting to Firebase…'); await this.load();
+      this.code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randi(0, 31)]).join('');
+      this.id = 'u' + Date.now().toString(36) + randi(100, 999); this.hostId = this.id;
+      const mods = MODS.filter(m => m.enabled).map(m => m.id); const mt = {}; MODS.filter(m => m.enabled && m.source !== 'builtin').forEach(m => mt[m.id] = m.text);
+      await this.fb.set(this.r('meta'), { host: this.id, mods, mt, created: Date.now(), v: 1 });
+      this.isHost = true; this.isClient = false; this.active = true;
+      await this.attach(); if (G.playing) { G.playing = false; } startGame(); this.toastRoom();
+    } catch (e) { console.error(e); this.status('Could not create room: ' + e.message); this.reset(); }
+  },
+  async join(code) {
+    try {
+      code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length < 4) { this.status('Enter the room code'); return; }
+      this.status('Connecting…'); await this.load(); this.code = code;
+      const ms = await this.fb.get(this.r('meta')); if (!ms.exists()) { this.status(`Room ${code} not found`); this.code = null; return; }
+      const meta = ms.val(); const pl = await this.fb.get(this.r('pl')); if (pl.exists() && Object.keys(pl.val()).length >= 8) { this.status('Room is full (8 players)'); this.code = null; return; }
+      this.id = 'u' + Date.now().toString(36) + randi(100, 999); this.hostId = meta.host;
+      // match the host's mods
+      const want = new Set(meta.mods || []);
+      for (const [id, text] of Object.entries(meta.mt || {})) if (!MODS.find(m => m.id === id)) { try { const data = parseMod(text, id + '.mod'); MODS.push({ id: data.id, name: data.name, data, text, file: id + '.mod', source: 'room', enabled: true }); } catch (e) { } }
+      MODS.forEach(m => m.enabled = want.has(m.id)); applyMods();
+      this.isClient = true; this.isHost = false; this.active = true;
+      if (G.playing) G.playing = false; startGame();
+      player.pos.set(SPAWN.x + rand(-4, 4), 0, SPAWN.z + rand(-2, 2));
+      await this.attach(); this.toastRoom();
+    } catch (e) { console.error(e); this.status('Could not join: ' + e.message); this.reset(); }
+  },
+  toastRoom() { toast(`Room ${this.code} — ${this.isHost ? 'you are the host' : 'joined'}`, 5000); this.status(`In room ${this.code}`); renderMP(); },
+  async attach() {
+    const fb = this.fb;
+    const me = this.r('pl/' + this.id); fb.onDisconnect(me).remove(); await fb.set(me, this.myState());
+    const plRef = this.r('pl');
+    this.unsub.push(fb.onChildAdded(plRef, s => this.onPlayer(s.key, s.val())));
+    this.unsub.push(fb.onChildChanged(plRef, s => this.onPlayer(s.key, s.val())));
+    this.unsub.push(fb.onChildRemoved(plRef, s => this.onPlayerLeft(s.key)));
+    this.unsub.push(fb.onValue(this.r('meta/host'), s => { if (s.exists()) this.hostId = s.val(); }));
+    // events: only new ones
+    const evRef = this.r('ev'); const last = await fb.get(fb.query(evRef, fb.orderByKey(), fb.limitToLast(1)));
+    let lastKey = null; last.forEach(c => { lastKey = c.key; });
+    const q = lastKey ? fb.query(evRef, fb.orderByKey(), fb.startAfter(lastKey)) : fb.query(evRef, fb.orderByKey());
+    this.unsub.push(fb.onChildAdded(q, s => { const e = s.val(); if (e && e.f !== this.id) this.onEvent(e); }));
+    if (this.isClient) this.listenWorld();
+  },
+  listenWorld() {
+    const fb = this.fb;
+    const n = this.r('w/n'), p = this.r('w/p');
+    this.unsub.push(fb.onChildAdded(n, s => this.onNpc(s.key, s.val())), fb.onChildChanged(n, s => this.onNpc(s.key, s.val())), fb.onChildRemoved(n, s => { const x = this.npcById.get(s.key); if (x) { x.remove(); this.npcById.delete(s.key); } }));
+    this.unsub.push(fb.onChildAdded(p, s => this.onProp(s.key, s.val())), fb.onChildChanged(p, s => this.onProp(s.key, s.val())), fb.onChildRemoved(p, s => { const x = this.propById.get(s.key); if (x) { x.puppetRemoved = true; x.remove(); this.propById.delete(s.key); } }));
+    this.unsub.push(fb.onValue(this.r('w/e'), s => { const e = s.val(); if (!e || !this.isClient) return; G.targetTimeScale = e.ts ?? 1; G.aiFreeze = !!e.af; if (e.tod != null && Math.abs(SKY.tod - e.tod) > .05) SKY.tod = e.tod; if (e.cov != null) SKY.cover = e.cov; }));
+  },
+  send(e) { if (!this.active || !this.fb) return; e.f = this.id; e.ts = Date.now(); this.fb.push(this.r('ev'), e).catch(() => { }); },
+  // ---------------------------------------------------- my player state
+  myState() {
+    const st = { n: this.name.slice(0, 18), hp: Math.round(player.hp), vr: G.inVR ? 1 : 0, ft: q2(player.pos.y), t: Date.now() };
+    st.h = [...arr(camWorldPos), q3(camWorldQuat.x), q3(camWorldQuat.y), q3(camWorldQuat.z), q3(camWorldQuat.w)];
+    const pose = (o) => { const p = o.getWorldPosition(V3()), q = o.getWorldQuaternion(new THREE.Quaternion()); return [...arr(p), q3(q.x), q3(q.y), q3(q.z), q3(q.w)]; };
+    if (G.inVR) { const L = VR.hands.find(h => h.side === 'left'), R = VR.hands.find(h => h.side === 'right'); if (L) { st.l = pose(L.held ? L.held.obj : L.obj); st.li = L.held ? L.held.def.id : ''; } if (R) { st.r = pose(R.held ? R.held.obj : R.obj); st.ri = R.held ? R.held.def.id : ''; } }
+    else { const it = deskHand.held; st.r = pose(it ? it.obj : fists.children[1]); st.ri = it ? it.def.id : ''; st.l = pose(fists.children[0]); st.li = ''; }
+    return st;
+  },
+  // ---------------------------------------------------- remote players
+  onPlayer(id, v) {
+    if (id === this.id || !v) return; let a = this.avatars.get(id);
+    if (!a) { a = new Avatar(id); this.avatars.set(id, a); if (G.playing) toast(`${v.n || 'Player'} joined`); renderMP(); }
+    a.apply(v);
+  },
+  onPlayerLeft(id) {
+    if (id === this.id) return; const a = this.avatars.get(id); if (a) { toast(`${a.name} left`); a.dispose(); this.avatars.delete(id); renderMP(); }
+    if (id === this.hostId && this.isClient) { // host migration: lowest id takes over
+      const ids = [this.id, ...this.avatars.keys()].sort(); if (ids[0] === this.id) this.becomeHost();
+    }
+  },
+  becomeHost() {
+    this.isHost = true; this.isClient = false; this.hostId = this.id; this.fb.update(this.r('meta'), { host: this.id });
+    for (const f of this.unsub.splice(0)) try { f(); } catch (e) { }
+    this.attachHostOnly();
+    for (const n of G.npcs) { if (!n.puppet) continue; n.puppet = false; const pel = n.p[J.pelvis]; n.root.set(pel.x, groundAt(pel.x, pel.z, pel.y + .2), pel.z); if (!n.alive || n.ragdoll) { n.ragdoll = true; n.free.fill(true); for (let i = 0; i < n.p.length; i++) n.prev[i].copy(n.p[i]); n.ragT = n.alive ? 1 : 999; } }
+    for (const p of G.props) { if (p.puppet) { p.puppet = false; p.sleep = 0; } }
+    let mx = 0; for (const k of [...this.npcById.keys(), ...this.propById.keys()]) mx = Math.max(mx, +k.slice(1) || 0); this.seq = mx + 1;
+    toast('The host left — you are now the host', 5000); renderMP();
+  },
+  async attachHostOnly() { const fb = this.fb; const plRef = this.r('pl'); this.unsub.push(fb.onChildAdded(plRef, s => this.onPlayer(s.key, s.val())), fb.onChildChanged(plRef, s => this.onPlayer(s.key, s.val())), fb.onChildRemoved(plRef, s => this.onPlayerLeft(s.key))); const evRef = this.r('ev'); const last = await fb.get(fb.query(evRef, fb.orderByKey(), fb.limitToLast(1))); let lk = null; last.forEach(c => lk = c.key); const q = lk ? fb.query(evRef, fb.orderByKey(), fb.startAfter(lk)) : fb.query(evRef, fb.orderByKey()); this.unsub.push(fb.onChildAdded(q, s => { const e = s.val(); if (e && e.f !== this.id) this.onEvent(e); })); },
+  // ---------------------------------------------------- per-frame
+  update(dt) {
+    if (!this.active || !this.fb) return;
+    this.plT -= dt; if (this.plT <= 0) { this.plT = G.inVR ? 1 / 12 : 1 / 10; this.fb.set(this.r('pl/' + this.id), this.myState()).catch(() => { }); }
+    for (const a of this.avatars.values()) a.update(dt);
+    // grabbed puppet ragdolls stream their pin target to the host
+    this.pinT -= dt; if (this.pinT <= 0) { this.pinT = 1 / 15; for (const h of hands) if (h.grab && h.grab.net) this.send({ t: 'pin', to: 'host', id: h.grab.n.nid, i: h.grab.idx, p: arr(h.grab.n.pin[h.grab.idx] || h.grab.n.p[h.grab.idx]) }); }
+    if (this.isHost) {
+      this.sendT -= dt; if (this.sendT <= 0) { this.sendT = .12; this.snapshot(); }
+      this.cleanT -= dt; if (this.cleanT <= 0) { this.cleanT = 6; this.cleanEvents(); }
+    }
+  },
+  snapshot() {
+    const up = {}; const seen = new Set();
+    for (const n of G.npcs) {
+      if (!n.nid) n.nid = 'n' + this.seq++; seen.add(n.nid); this.npcById.set(n.nid, n);
+      const j = []; for (const v of n.p) j.push(q2(v.x), q2(v.y), q2(v.z));
+      const a = [n.def.id, n.alive ? 1 : 0, q2(n.scale), n.ragdoll ? 1 : 0, (n.sevOrder || []).join(','), n.headExploded ? 1 : 0, ...j];
+      const k = 'n/' + n.nid, s = JSON.stringify(a); if (this.lastSent.get(k) !== s) { up[k] = a; this.lastSent.set(k, s); }
+    }
+    for (const p of G.props) {
+      if (p.held || p.stashed || p.local || p.dead) continue;
+      if (!p.pid) p.pid = 'p' + this.seq++; seen.add(p.pid); this.propById.set(p.pid, p);
+      const q = p.obj.quaternion, o = p.obj.position;
+      const a = [p.def.id, q2(o.x), q2(o.y), q2(o.z), q3(q.x), q3(q.y), q3(q.z), q3(q.w), q2(p.scaleK), p.ammo || 0, p.armed === true ? 1 : 0];
+      const k = 'p/' + p.pid, s = JSON.stringify(a); if (this.lastSent.get(k) !== s) { up[k] = a; this.lastSent.set(k, s); }
+    }
+    for (const k of [...this.lastSent.keys()]) { const id = k.slice(2); if ((k[0] === 'n' || k[0] === 'p') && k[1] === '/' && !seen.has(id)) { up[k] = null; this.lastSent.delete(k); this.npcById.delete(id); this.propById.delete(id); } }
+    const env = { ts: q2(G.targetTimeScale), af: G.aiFreeze ? 1 : 0, tod: q2(SKY.tod), cov: q2(SKY.cover) }; const es = JSON.stringify(env); if (this.lastSent.get('e') !== es) { up.e = env; this.lastSent.set('e', es); }
+    if (Object.keys(up).length) this.fb.update(this.r('w'), up).catch(e => console.warn(e));
+  },
+  async cleanEvents() { try { const s = await this.fb.get(this.fb.query(this.r('ev'), this.fb.orderByKey(), this.fb.limitToFirst(400))); const up = {}; const old = Date.now() - 10000; s.forEach(c => { const v = c.val(); if (!v || v.ts < old) up[c.key] = null; }); if (Object.keys(up).length) this.fb.update(this.r('ev'), up); } catch (e) { } },
+  // ---------------------------------------------------- client: puppets from snapshots
+  onNpc(id, a) {
+    if (!this.isClient || !a) return; let n = this.npcById.get(id);
+    if (!n) {
+      const def = ITEMS.get(a[0]); if (!def) { if (!this.missingDefs.has(a[0])) { this.missingDefs.add(a[0]); toast(`Missing item "${a[0]}" — the host may use a mod you don't have`); } return; }
+      n = new NPC(def, V3(a[6 + 6], 0, a[6 + 8]), 0); n.puppet = true; n.nid = id; G.npcs.push(n); this.npcById.set(id, n); n.snapFirst = true;
+    }
+    if (Math.abs(n.scale - a[2]) > .01) n.setScale(a[2]);
+    const sev = a[4] ? String(a[4]).split(',').map(Number) : []; n.sevApplied = n.sevApplied || [];
+    for (const bi of sev) { if (n.sevApplied.includes(bi)) continue; n.sevApplied.push(bi); const B = n.bones[bi]; if (!B || n.severed[B.n]) continue; if (bi === 0 && a[5]) n.explodeHead(V3(0, 1, 0)); else n.sever(B, V3(0, 1, 0)); }
+    n.net = a.slice(6); n.ragdoll = !!a[3];
+    if (!a[1] && n.alive) { n._netDie = true; n.die({}); }
+    else if (a[1] && !n.alive) { n.alive = true; n.state = 'idle'; }
+  },
+  puppetNPC(n, dt) {
+    const t = n.net; if (!t) return; const k = n.snapFirst ? 1 : 1 - Math.exp(-dt * 14); n.snapFirst = false;
+    for (let i = 0; i < n.p.length && i * 3 + 2 < t.length; i++) { const p = n.p[i]; if (i === 0 && n.headless && n.bones[0].g.visible === false) continue; p.x += (t[i * 3] - p.x) * k; p.y += (t[i * 3 + 1] - p.y) * k; p.z += (t[i * 3 + 2] - p.z) * k; n.prev[i].copy(p); }
+    n.root.set(n.p[J.pelvis].x, 0, n.p[J.pelvis].z);
+  },
+  onProp(id, a) {
+    if (!this.isClient || !a) return; let p = this.propById.get(id);
+    if (!p) { const def = ITEMS.get(a[0]); if (!def) return; p = new WorldItem(def, V3(a[1], a[2], a[3]), { quat: new THREE.Quaternion(a[4], a[5], a[6], a[7]) }); p.puppet = true; p.pid = id; G.props.push(p); this.propById.set(id, p); }
+    p.tPos = V3(a[1], a[2], a[3]); p.tQuat = new THREE.Quaternion(a[4], a[5], a[6], a[7]); if (Math.abs(p.scaleK - a[8]) > .01) p.setScale(a[8]); p.ammo = a[9]; p.armed = a[10] ? true : false;
+  },
+  puppetProp(p, dt) { if (!p.tPos) return; const k = 1 - Math.exp(-dt * 14); p.pos.lerp(p.tPos, k); p.obj.quaternion.slerp(p.tQuat, k); },
+  takeProp(it) { // client picks up a host prop → local copy
+    const loc = new WorldItem(it.def, it.obj.getWorldPosition(V3()), { quat: it.obj.quaternion.clone(), local: true }); loc.ammo = it.ammo; loc.local = true; if (it.scaleK !== 1) loc.setScale(it.scaleK); G.props.push(loc);
+    this.send({ t: 'take', to: 'host', id: it.pid }); it.puppetRemoved = true; it.remove(); this.propById.delete(it.pid); return loc;
+  },
+  dropItem(it, vel, av) {
+    const q = it.obj.getWorldQuaternion(new THREE.Quaternion()), p = it.obj.getWorldPosition(V3());
+    this.send({ t: 'drop', to: 'host', d: it.def.id, p: arr(p), q: [q3(q.x), q3(q.y), q3(q.z), q3(q.w)], v: arr(vel || V3()), av: arr(av || V3()), am: it.ammo || 0, ar: it.armed === true ? 1 : 0, fu: q2(it.fuse || 0), sc: q2(it.scaleK) });
+  },
+  puppetHit(n, info) { // local cosmetic + tell host
+    const B = info.bone; if (info.point && GORE() > 0) { bleed(info.point, (info.dir || V3(0, 1, 0)).clone().multiplyScalar(.5).add(V3(0, .2, 0)), clamp(info.dmg / 25, .4, 3), n.blood, .5, 2.4); if (B && S.wounds) n.addWound(B, info.point, .035); }
+    if (Math.random() < .4) AU.play(info.kind === 'melee' && info.sharp ? 'blade' : 'flesh', info.point || n.p[1], .6);
+    if (info.byPlayer) hitMarker(false);
+    this.send({ t: 'hit', to: 'host', id: n.nid, b: B ? B.bi : 1, dmg: q2(info.dmg), p: info.point ? arr(info.point) : null, d: info.dir ? arr(info.dir) : null, k: info.kind, s: info.sharp ? 1 : 0, sv: info.sever ? 1 : 0, kn: q2(info.knock || 0) });
+  },
+  hfx(n, info) { if (!n.nid || !info.point) return; const t = this.hfxT.get(n) || 0; if (G.time - t < .05) return; this.hfxT.set(n, G.time); this.send({ t: 'hfx', id: n.nid, b: info.bone ? info.bone.bi : 1, p: arr(info.point), d: info.dir ? arr(info.dir) : [0, 1, 0], a: q2(clamp(info.dmg / 25, .4, 4)), k: info.kind, o: info.origin || '' }); },
+  shotFx(def, m, d) { const now = performance.now(); if (now - this.shotT < 33) return; this.shotT = now; this.send({ t: 'shot', d: def.id, m: arr(m), v: [q3(d.x), q3(d.y), q3(d.z)] }); },
+  // ---------------------------------------------------- events
+  onEvent(e) {
+    if (e.to && e.to !== '*' && !(e.to === 'host' && this.isHost) && e.to !== this.id) return;
+    const H = this.isHost;
+    switch (e.t) {
+      case 'shot': { const def = ITEMS.get(e.d); if (def && def.gun) fireGun(def, fromArr(e.m), fromArr(e.v), null, { fx: true }); break; }
+      case 'fx': if (e.k === 'boom') explode(fromArr(e.p), e.w, e.r, { fx: true }); break;
+      case 'hfx': { const n = this.npcById.get(e.id); if (!n || e.o === this.id) break; const p = fromArr(e.p); if (GORE() > 0) { bleed(p, fromArr(e.d).multiplyScalar(.5).add(V3(0, .2, 0)), e.a, n.blood, .5, 2.4); const B = n.bones[e.b]; if (B && S.wounds && e.k !== 'blast') n.addWound(B, p, .035); } if (Math.random() < .3) AU.play('flesh', p, .5); break; }
+      case 'pdmg': if (e.to === this.id) player.damage(e.d, e.p ? fromArr(e.p) : null); break;
+      case 'hit': if (H) { const n = this.npcById.get(e.id); if (!n) break; n.damage({ dmg: e.dmg, bone: n.bones[e.b], point: e.p ? fromArr(e.p) : null, dir: e.d ? fromArr(e.d) : null, kind: e.k, sharp: !!e.s, sever: !!e.sv, knock: e.kn, attacker: this.avatars.get(e.f), origin: e.f }); } break;
+      case 'phit': if (H) { const p = this.propById.get(e.id); if (p) p.bulletHit(fromArr(e.p), fromArr(e.d), e.dmg); } break;
+      case 'spawn': if (H) { const def = ITEMS.get(e.d); if (!def) break; const pos = fromArr(e.p); const o = def.type === 'npc' ? spawnNPC(e.d, pos, e.y ?? undefined, { netApply: true }) : spawnItem(e.d, pos, { netApply: true, vel: e.v ? fromArr(e.v) : undefined }); } break;
+      case 'take': if (H) { const p = this.propById.get(e.id); if (p && !p.held) p.remove(); } break;
+      case 'drop': if (H) { const it = spawnItem(e.d, fromArr(e.p), { netApply: true, noSound: true, quat: new THREE.Quaternion(...e.q), vel: fromArr(e.v) }); if (it) { it.av.copy(fromArr(e.av)); it.ammo = e.am; if (e.ar) { it.armed = true; it.fuse = e.fu; } if (e.sc !== 1) it.setScale(e.sc); it.lastHitT = 0; } } break;
+      case 'boom': if (H) explode(fromArr(e.p), e.w, e.r, { cluster: e.c || 0 }); break;
+      case 'proj': if (H) { const def = ITEMS.get(e.d); if (def && def.gun) launchProjectile(def.gun.proj, fromArr(e.m), fromArr(e.v), null, def.gun.power || 1); } break;
+      case 'rm': if (H) { const o = this.npcById.get(e.id) || this.propById.get(e.id); if (o) o.remove(); } break;
+      case 'tool': if (H) { const n = this.npcById.get(e.id), p = this.propById.get(e.id); const d = fromArr(e.d || [0, 0, -1]), pt = e.p ? fromArr(e.p) : (n ? n.p[1].clone() : p ? p.pos.clone() : V3()); if (e.syr && n) applySyringe(e.k, n); else if (n || p) applyToolEffect(e.k, n ? { kind: 'npc', npc: n } : { kind: 'prop', item: p }, d, pt); } break;
+      case 'pin': if (H) { const n = this.npcById.get(e.id); if (!n) break; if (!n.pin[e.i]) { n.goRagdoll(999); n.pin[e.i] = fromArr(e.p); } else n.pin[e.i].copy(fromArr(e.p)); } break;
+      case 'unpin': if (H) { const n = this.npcById.get(e.id); if (!n) break; n.pin[e.i] = null; n.ragT = 2.5; const v = fromArr(e.v); for (let i = 0; i < n.p.length; i++) if (n.free[i]) n.prev[i].addScaledVector(v, -(i === e.i ? 1 : .6) / 60); } break;
+      case 'clear': if (H) { if (e.w === 'npc') G.npcs.slice().forEach(n => n.remove()); else if (e.w === 'props') G.props.slice().forEach(p => { if (!p.held && !p.stashed) p.remove(); }); else clearAll(true); } break;
+      case 'ts': if (H) { G.targetTimeScale = e.v; toast(e.v < 1 ? 'Slow motion' : 'Normal speed', 1000); } break;
+      case 'af': if (H) G.aiFreeze = !!e.v; break;
+      case 'tod': if (H) { SKY.tod = e.v; if (e.c != null) SKY.cover = e.c; } break;
+    }
+  },
+  async leave() {
+    if (!this.active) return; try { await this.fb.remove(this.r('pl/' + this.id)); if (this.avatars.size === 0) await this.fb.remove(this.fb.ref(this.db, `rooms/VISC-${this.code}`)); } catch (e) { }
+    this.reset(); toast('Left the room'); renderMP();
+  },
+  reset() {
+    for (const f of this.unsub.splice(0)) try { f(); } catch (e) { }
+    for (const a of this.avatars.values()) a.dispose(); this.avatars.clear(); this.npcById.clear(); this.propById.clear(); this.lastSent.clear();
+    this.active = this.isHost = this.isClient = false; this.code = null; this.seq = 1;
+    G.npcs.forEach(n => n.puppet = false); G.props.forEach(p => p.puppet = false);
+  },
+  avatarList() { return [...this.avatars.values()]; }
+});
+// ---------------------------------------------------- remote player avatar
+const avSkin = new THREE.MeshStandardMaterial({ color: 0xe0ac89, roughness: .6 }), avVisor = new THREE.MeshStandardMaterial({ color: 0x111316, roughness: .15, metalness: .6 });
+const AV_COLORS = ['#c4161c', '#2a62b8', '#2f8a46', '#d69a2a', '#7a3fa0', '#2e8a8a', '#e8761a', '#c0577a'];
+class Avatar {
+  constructor(id) {
+    this.id = id; this.isAvatar = true; this.team = 'player'; this.name = 'Player'; this.dead = false; this.hp = 100;
+    this.pos = V3(0, 0, 0); this.root = this.pos; this.headP = V3(0, 1.6, 0); this.headQ = new THREE.Quaternion(); this.tH = null;
+    const col = AV_COLORS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % AV_COLORS.length]; const shirt = new THREE.MeshStandardMaterial({ color: col, roughness: .85, map: TEX.cloth });
+    this.g = new THREE.Group(); scene.add(this.g);
+    this.head = new THREE.Group(); this.g.add(this.head);
+    const hm = new THREE.Mesh(new THREE.SphereGeometry(.11, 18, 14), avSkin); hm.scale.set(.92, 1.08, 1); hm.castShadow = true; this.head.add(hm);
+    const vis = new THREE.Mesh(new THREE.BoxGeometry(.17, .06, .08), avVisor); vis.position.set(0, .02, -.07); this.head.add(vis);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(.116, 14, 8, 0, PI * 2, 0, PI * .5), new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: .9 })); hair.position.y = .015; this.head.add(hair);
+    this.body = new THREE.Group(); this.g.add(this.body);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.19, .36, 4, 12), shirt); torso.scale.z = .6; torso.position.y = -.42; torso.castShadow = true; this.body.add(torso);
+    const pantsM = new THREE.MeshStandardMaterial({ color: 0x2a3550, roughness: .9, map: TEX.cloth });
+    for (const sx of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CapsuleGeometry(.075, .72, 4, 10), pantsM); leg.position.set(.1 * sx, -1.12, 0); leg.castShadow = true; this.body.add(leg); const arm = new THREE.Mesh(new THREE.CapsuleGeometry(.055, .42, 4, 8), shirt); arm.position.set(.25 * sx, -.42, 0); arm.rotation.z = .12 * sx; arm.castShadow = true; this.body.add(arm); }
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, .1, 10), avSkin); neck.position.y = -.14; this.body.add(neck);
+    this.hands = [0, 1].map(() => { const h = new THREE.Group(); const f = new THREE.Mesh(new THREE.BoxGeometry(.08, .07, .1), gloveM); h.add(f); this.g.add(h); h.userData.tp = null; return h; });
+    this.held = ['', '']; this.heldObj = [null, null];
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; this.tagC = cv; this.tagT = new THREE.CanvasTexture(cv); this.tagT.colorSpace = THREE.SRGBColorSpace;
+    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tagT, depthTest: false, transparent: true })); this.tag.scale.set(.9, .225, 1); this.tag.renderOrder = 20; this.g.add(this.tag); this.drawTag();
+  }
+  drawTag() { const g = this.tagC.getContext('2d'); g.clearRect(0, 0, 256, 64); g.fillStyle = 'rgba(0,0,0,.55)'; roundRect(g, 4, 8, 248, 48, 14); g.fill(); g.fillStyle = this.dead ? '#ff5a5a' : '#fff'; g.font = '700 28px Segoe UI, sans-serif'; g.textAlign = 'center'; g.fillText(this.name + (this.dead ? ' ✖' : ''), 128, 42); this.tagT.needsUpdate = true; }
+  apply(v) {
+    if (v.n && v.n !== this.name) { this.name = v.n; this.drawTag(); }
+    const dead = v.hp <= 0; if (dead !== this.dead) { this.dead = dead; this.drawTag(); } this.hp = v.hp;
+    if (v.h) { this.tH = { p: V3(v.h[0], v.h[1], v.h[2]), q: new THREE.Quaternion(v.h[3], v.h[4], v.h[5], v.h[6]) }; }
+    this.feetY = v.ft || 0;
+    [v.l, v.r].forEach((pp, i) => { if (pp) this.hands[i].userData.tp = { p: V3(pp[0], pp[1], pp[2]), q: new THREE.Quaternion(pp[3], pp[4], pp[5], pp[6]) }; });
+    [v.li || '', v.ri || ''].forEach((id, i) => { if (id === this.held[i]) return; this.held[i] = id; const h = this.hands[i]; if (this.heldObj[i]) h.remove(this.heldObj[i]); this.heldObj[i] = null; const def = ITEMS.get(id); if (def) { const m = buildModel(def); h.add(m); this.heldObj[i] = m; } h.children[0].visible = !def; });
+  }
+  update(dt) {
+    if (!this.tH) return; const k = 1 - Math.exp(-dt * 15);
+    if (!this.started) { this.headP.copy(this.tH.p); this.headQ.copy(this.tH.q); this.started = true; }
+    this.headP.lerp(this.tH.p, k); this.headQ.slerp(this.tH.q, k);
+    this.head.position.copy(this.headP); this.head.quaternion.copy(this.headQ);
+    const e = new THREE.Euler().setFromQuaternion(this.headQ, 'YXZ'); this.body.position.copy(this.headP); this.body.rotation.set(0, e.y, 0);
+    const h = this.headP.y - this.feetY; this.body.scale.y = clamp(h / 1.6, .5, 1.2);
+    this.body.visible = !this.dead; this.body.rotation.z = this.dead ? 1.4 : 0;
+    this.pos.set(this.headP.x, this.feetY, this.headP.z);
+    this.tag.position.copy(this.headP).add(V3(0, .28, 0));
+    for (const hd of this.hands) { const t = hd.userData.tp; if (!t) continue; hd.position.lerp(t.p, k); hd.quaternion.slerp(t.q, k); }
+  }
+  chestPos() { return this.headP.clone().add(V3(0, -.38, 0)); }
+  get alive() { return !this.dead; }
+  dispose() { scene.remove(this.g); }
+}
+// ---------------------------------------------------- multiplayer menu
+function renderMP() {
+  const el = $('mpBody'); if (!el) return; const a = NET.active;
+  $('mpName').value = NET.name;
+  $('mpLobby').classList.toggle('hidden', a); $('mpRoom').classList.toggle('hidden', !a);
+  if (a) { $('mpCode').textContent = NET.code; $('mpRole').textContent = NET.isHost ? 'You are the host' : 'Connected to host'; $('mpPlayers').innerHTML = [`<div class="mod"><div class="mi" style="background:#c4161c">★</div><div class="mt"><b>${escapeHtml(NET.name)} (you)</b><div>${G.inVR ? 'VR' : 'Desktop'}${NET.isHost ? ' · host' : ''}</div></div></div>`, ...NET.avatarList().map(p => `<div class="mod"><div class="mi" style="background:#2a2b31">👤</div><div class="mt"><b>${escapeHtml(p.name)}</b><div>${p.id === NET.hostId ? 'host · ' : ''}${p.dead ? 'dead' : Math.round(p.hp) + ' HP'}</div></div></div>`)].join(''); }
+  const ni = $('netInfo'); if (ni) { ni.classList.toggle('hidden', !a); if (a) ni.textContent = `ROOM ${NET.code} · ${NET.avatars.size + 1} player${NET.avatars.size ? 's' : ''}`; }
+  $('mpState').textContent = a ? `In room ${NET.code}` : 'Online co-op · Firebase';
+}
+$('mpName').onchange = () => { NET.name = $('mpName').value.trim().slice(0, 18) || 'Player'; store.set('mpName', NET.name); };
+$('mpCreate').onclick = () => { AU.init(); NET.name = $('mpName').value.trim().slice(0, 18) || 'Player'; store.set('mpName', NET.name); NET.create(); };
+$('mpJoin').onclick = () => { AU.init(); NET.name = $('mpName').value.trim().slice(0, 18) || 'Player'; store.set('mpName', NET.name); NET.join($('mpJoinCode').value); };
+$('mpJoinCode').addEventListener('keydown', e => { if (e.code === 'Enter') $('mpJoin').click(); });
+$('mpLeave').onclick = async () => { await NET.leave(); hideAllPanels(); G.playing = false; G.paused = false; $('menu').classList.remove('hidden'); $('hud').classList.add('hidden'); resetWorld(true); };
+$('mpCopy').onclick = async () => { try { await navigator.clipboard.writeText(NET.code); toast('Room code copied'); } catch (e) { } };
+$('bMP').onclick = () => { showPanel('mp'); renderMP(); }; $('pMP').onclick = () => { showPanel('mp'); renderMP(); };
+addEventListener('beforeunload', () => { if (NET.active) try { NET.fb.remove(NET.r('pl/' + NET.id)); } catch (e) { } });
 
 </script>
 </body>
