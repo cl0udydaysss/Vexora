@@ -42,9 +42,9 @@ details b{color:#8fc4ff}
  <div id="mstat"></div>
  <details><summary>How to play</summary>
  <p>You start on the Earth launch pad. Sit in the <b>pilot seat</b> and press <b>AUTO LAUNCH</b> for the ~2 minute ride to space, or fly it yourself. Explore all 8 planets plus the Moon, Phobos, Io, Europa, Titan and the asteroid belt. Watch your <b>oxygen, food and water</b>. Debris punches <b>hull breaches</b>: grab a <b>plate + hammer</b> from the storage chests, clip the <b>tether</b> in the airlock, go outside and hammer the plate on (5 hits). Doors slam hard and <b>will take your arm off</b> — that is permanent until you die.</p>
- <p><b>VR (Quest):</b> grip = grab items / grab walls to climb and push off (zero-g) · trigger = use item · poke buttons with your hand · left stick = walk / crawl · right stick = snap turn · A = jump / push off · B = reel yourself in on the tether · X = unclip tether · left stick click = helmet lamp · bring food/water/tape to your face + trigger · throw by letting go mid-swing.<br>
- <b>Seated pilot (VR):</b> left stick = throttle / strafe · right stick = pitch / yaw · triggers = roll · A/B = up/down thrusters · X = cruise drive · left stick click = flight assist · Y = leave seat.</p>
- <p><b>Desktop:</b> click to lock mouse · WASD move/crawl · Space jump / push off · hold G = grab hold · E = interact / pick up / press · LMB use (swing hammer, eat, place plate) · RMB throw · Q drop · R reel tether · U unclip · F lamp.<br>
+ <p><b>VR (Quest):</b> in zero-g hold <b>grip and pull your arms back to swim</b>, or grab walls to climb and push off · grab the yellow <b>door handles and slide doors</b> by hand (fling them shut = slam) · grip = grab items · trigger = use item · poke buttons with your hand · left stick = walk when there's gravity · right stick = snap turn · A = jump / push off · B = reel yourself in on the tether · X = unclip tether · left stick click = helmet lamp · bring food/water/tape to your face + trigger · throw by letting go mid-swing.<br>
+ <b>Pilot (VR):</b> grab the <b>FLIGHT STICK</b> (right of the seat): push/pull = pitch, tilt = roll, twist = yaw. Grab the <b>THROTTLE</b> lever (left) and slide it forward for speed (all the way back = reverse); its thumbstick = up/down + strafe. A/B = up/down · X = cruise drive · left stick click = flight assist · Y = leave seat. Grabbing a control sits you down.</p>
+ <p><b>Desktop:</b> click to lock mouse · WASD walk / swim in zero-g · Space jump / push off · E on a door handle = slide it open / slam it · hold G = grab hold · E = interact / pick up / press · LMB use (swing hammer, eat, place plate) · RMB throw · Q drop · R reel tether · U unclip · F lamp.<br>
  <b>Seated:</b> W/S throttle · mouse + A/D pitch/yaw · Q/E roll · Space/Shift up/down · ←/→ strafe · C cruise · V flight assist · [ ] target · L auto launch · X leave seat.</p>
  </details>
 </div>
@@ -264,7 +264,13 @@ bx(-2.5,-1.7,0,.8,1,2.2,M.chest);bx(-2.5,-1.7,0,.8,3,4.2,M.chest);bx(1.7,2.5,0,.
 const DOORS=[];
 function door(i,x0,x1,y0,y1,z0,z1,axis,off){const m=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0),M.door);SHIP.g.add(m);const s={min:new V3(x0,y0,z0),max:new V3(x1,y1,z1),door:i};SOL.push(s);
  const st=new THREE.Mesh(new THREE.BoxGeometry(axis==='x'?.08:.14,y1-y0-.1,axis==='x'?(z1-z0)+.02:.08),M.trim);m.add(st);st.position.set(axis==='x'?-(x1-x0)/2+.06:0,0,axis==='x'?0:-(z1-z0)/2+.06);
- DOORS.push({i,m,s,base:{min:s.min.clone(),max:s.max.clone()},axis,off,t:0,prev:0,crushCd:0});}
+ const hm=new THREE.MeshLambertMaterial({color:0xffd040,emissive:0x302000}),hOff=[];
+ for(const sd of [-1,1]){const bar=new THREE.Mesh(new THREE.BoxGeometry(axis==='x'?.035:.05,.3,axis==='x'?.05:.035),hm);const o=axis==='x'?new V3(-(x1-x0)/2+.12,-.1,sd*.085):new V3(sd*.12,-.15,(z1-z0)/2-.13);bar.position.copy(o);m.add(bar);hOff.push(o);}
+ DOORS.push({i,m,s,base:{min:s.min.clone(),max:s.max.clone()},axis,off,t:0,prev:0,crushCd:0,hOff,spd:0,lastT:0});}
+const handlePts=d=>d.hOff.map(o=>d.m.position.clone().add(o));
+function findHandle(p,r){let best=null,bd=r;for(const d of DOORS)for(const hp of handlePts(d)){const q=hp.distanceTo(p);if(q<bd){bd=q;best=d;}}return best;}
+const doorLocked=i=>i===3?S.doors[2]>.05&&!S.ovr:i===2?S.doors[3]>.05&&!S.ovr:false;
+const lockMsg=i=>i===3?'HATCH LOCKED — inner door is open (or use OVERRIDE)':'DOOR LOCKED — outer hatch is open (or use OVERRIDE)';
 door(0,-.72,.72,0,2.2,-6.05,-5.95,'x',1.45);door(1,-.72,.72,0,2.2,-.05,.05,'x',1.45);door(2,-.72,.72,0,2.2,5.95,6.05,'x',1.45);door(3,2.56,2.69,.2,2.4,7,8.6,'z',-1.6);
 
 const HB={min:new V3(-7.3,-1.6,-15.3),max:new V3(7.3,5.2,15.6)};
@@ -290,23 +296,34 @@ button(-.45,.92,-12.45,NY,'CRUISE',()=>toggleCruise(),0x40c0ff);
 button(0,.92,-12.45,NY,'FLIGHT ASSIST',()=>toggleFA(),0x40ff90);
 button(.45,.92,-12.45,NY,'TARGET <',()=>cycleTarget(-1));
 button(.9,.92,-12.45,NY,'TARGET >',()=>cycleTarget(1));
-const seatBtn=button(.42,.74,-10.85,NY,'SIT / STAND',()=>toggleSeat(),0xffd040);
+const seatBtn=button(.22,.47,-11.27,NY,'SIT / STAND',()=>toggleSeat(),0xffd040);
+const STICK={piv:new V3(.52,.6,-11.12),g:new THREE.Group(),yaw0:0};
+{const base=new THREE.Mesh(new THREE.BoxGeometry(.14,.6,.14),M.seat);base.position.set(.52,.3,-11.12);SHIP.g.add(base);STICK.g.position.copy(STICK.piv);SHIP.g.add(STICK.g);
+ const sh=new THREE.Mesh(new THREE.CylinderGeometry(.016,.022,.26,10),M.dark);sh.position.y=.13;STICK.g.add(sh);const boot=new THREE.Mesh(new THREE.SphereGeometry(.045,10,6,0,6.3,0,1.6),M.seat);STICK.g.add(boot);
+ const gr=new THREE.Mesh(new THREE.CapsuleGeometry(.03,.08,4,8),new THREE.MeshLambertMaterial({color:0x1a1a1a,emissive:0x080808}));gr.position.y=.3;STICK.g.add(gr);
+ const tb=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),new THREE.MeshBasicMaterial({color:0xff3030}));tb.position.set(0,.37,-.012);STICK.g.add(tb);
+ place(textPlane('FLIGHT STICK',.22,.05,{px:24,col:'#ffd060'}),.52,.61,-10.98,0,1,1.5);}
+const stickGrip=()=>{STICK.g.updateMatrix();return new V3(0,.3,0).applyMatrix4(STICK.g.matrix);};
+const THR={z0:-10.92,z1:-11.32,x:-.52,y:.78,t:.08,g:new THREE.Group()};
+{const base=new THREE.Mesh(new THREE.BoxGeometry(.12,.66,.5),M.seat);base.position.set(-.52,.33,-11.12);SHIP.g.add(base);const slot=new THREE.Mesh(new THREE.BoxGeometry(.02,.01,.42),M.dark);slot.position.set(-.52,.665,-11.12);SHIP.g.add(slot);
+ const arm=new THREE.Mesh(new THREE.BoxGeometry(.022,.12,.022),M.dark);arm.position.y=-.06;THR.g.add(arm);const h=new THREE.Mesh(new THREE.BoxGeometry(.1,.045,.055),M.trim);THR.g.add(h);SHIP.g.add(THR.g);
+ place(textPlane('THROTTLE',.22,.05,{px:24,col:'#ffd060'}),-.52,.68,-10.84,0,1,1.5);}
+const thrGrip=()=>THR.g.position.clone();
+const thrFromT=t=>t<.08?-60:Math.pow((t-.08)/.92,2)*1500,tFromThr=v=>v<0?.03:.08+.92*Math.sqrt(Math.min(1,v/1500));
+const DRAG={L:null,R:null},CTL={L:null,R:null};
 const scrPilot=screen(-1.45,1.25,-12.75,.45,.15,1,1,.5);
 const scrEng=screen(-2.18,1.55,-8.5,1,0,0);const scrScan=screen(2.18,1.55,-8.5,-1,0,0);
 button(-2.1,1.02,-8.1,NY,'AIRLOCK OVERRIDE',()=>req({k:'ovr'}),0xff3030);
 button(-2.1,1.02,-8.9,NY,'LIGHTS',()=>{LIGHTS=!LIGHTS;},0xdddddd);
 button(2.1,1.02,-8.1,NY,'TARGET <',()=>cycleTarget(-1));button(2.1,1.02,-8.9,NY,'TARGET >',()=>cycleTarget(1));
 // door buttons (both sides of each bulkhead)
-for(const [i,zc] of [[0,-6],[1,0],[2,6]]){button(1.0,1.3,zc-.13,NZm,'DOOR',()=>req({k:'door',i}),0xffd040);button(1.0,1.3,zc+.13,NZ,'DOOR',()=>req({k:'door',i}),0xffd040);}
 // airlock panel (rear wall)
 button(-1.2,1.5,9.47,NZm,'CYCLE AIR',()=>req({k:'cycle'}),0x40c0ff);
-button(-.6,1.5,9.47,NZm,'INNER DOOR',()=>req({k:'door',i:2}),0xffd040);
-button(0,1.5,9.47,NZm,'OUTER HATCH',()=>req({k:'door',i:3}),0xffd040);
 button(.6,1.5,9.47,NZm,'OVERRIDE',()=>req({k:'ovr'}),0xff3030);
 button(1.2,1.5,9.47,NZm,'REEL ROPE',()=>req({k:'reel'}),0x40ff90);
 const scrLock=screen(-.2,2.3,9.47,0,0,-1,1.2,.5);
 // exterior hatch panel
-button(2.78,1.5,6.6,NX,'HATCH',()=>req({k:'door',i:3}),0xffd040);button(2.78,1.1,6.6,NX,'CYCLE',()=>req({k:'cycle'}),0x40c0ff);
+button(2.78,1.3,6.6,NX,'CYCLE AIR',()=>req({k:'cycle'}),0x40c0ff);
 // pods & kitchen
 PODS.forEach((p,i)=>button(-1.65,p.y+.7,p.z+.6,NX,'SLEEP',()=>{P.pod=i;msg('Pod '+(i+1)+' set as your respawn point');},0xa060ff));
 source(2.25,1.15,-5.3,.25,'food','FOOD',NXm);source(2.25,1.15,-4.4,.25,'water','WATER',NXm);
@@ -332,7 +349,7 @@ function padBasis(){const up=EARTH.pad.clone();const f=new V3().crossVectors(up,
 
 // ---------------- systems state (host authority) & ship motion ----------------
 let LIGHTS=true;
-const S={doors:[0,0,0,0],ovr:0,cab:1,lock:1,cyc:0,vent:0,br:[],hull:100,pilot:null,auto:0,autoC:0,clip:{h:null,a:null,f:null},reel:0,gen:0,dead:0,brId:1};
+const S={doors:[0,0,0,0],dv:[0,0,0,0],dgT:[0,0,0,0],ovr:0,cab:1,lock:1,cyc:0,vent:0,br:[],hull:100,pilot:null,auto:0,autoC:0,clip:{h:null,a:null,f:null},reel:0,gen:0,dead:0,brId:1};
 const SH={pos:new V3(),vel:new V3(),q:new Q(),av:new V3(),thr:0,fa:1,cr:0,crV:0,landed:1,heat:0,pa:new V3(),main:0,lift:0,body:EARTH,alt:0,tgt:new V3(),tv:new V3(),tq:new Q(),hasT:0,crashAcc:0};
 const SHIN={pitch:0,yaw:0,roll:0,thr:0,thrRaw:0,lat:0,vert:0};
 let TGT=B.indexOf(MARS);
@@ -454,7 +471,7 @@ function shPacket(){const r=v=>+v.toFixed(3);return {t:'sh',p:[SH.pos.x,SH.pos.y
 function applySh(m,snap){if(m.g!==S.gen&&!snap)return;SH.tgt.set(m.p[0],m.p[1],m.p[2]);SH.tv.set(m.v[0],m.v[1],m.v[2]);SH.tq.set(m.q[0],m.q[1],m.q[2],m.q[3]);SH.av.set(m.av[0],m.av[1],m.av[2]);SH.pa.set(m.pa[0],m.pa[1],m.pa[2]);
  SH.thr=m.thr;SH.fa=m.fa;SH.cr=m.cr;SH.crV=m.crV;SH.landed=m.ld;SH.heat=m.ht;SH.main=m.m;SH.lift=m.l;SH.vel.copy(SH.tv);
  if(snap||!SH.hasT||SH.pos.distanceTo(SH.tgt)>5000){SH.pos.copy(SH.tgt);SH.q.copy(SH.tq);}SH.hasT=1;}
-function sysPacket(){return {t:'sys',S:{doors:S.doors,ovr:S.ovr,cab:+S.cab.toFixed(3),lock:+S.lock.toFixed(3),cyc:S.cyc,vent:S.vent,br:S.br,hull:+S.hull.toFixed(1),pilot:S.pilot,auto:S.auto,autoC:S.autoC,clip:S.clip,reel:S.reel,gen:S.gen,dead:S.dead}};}
+function sysPacket(){return {t:'sys',S:{doors:S.doors.map(v=>+v.toFixed(3)),ovr:S.ovr,cab:+S.cab.toFixed(3),lock:+S.lock.toFixed(3),cyc:S.cyc,vent:S.vent,br:S.br,hull:+S.hull.toFixed(1),pilot:S.pilot,auto:S.auto,autoC:S.autoC,clip:S.clip,reel:S.reel,gen:S.gen,dead:S.dead}};}
 function sendSys(){if(NET.isHost)netSend(sysPacket());}
 function applySys(s){const genCh=s.gen!==S.gen;Object.assign(S,s);if(s.clip&&s.clip.f)CLIP.sim={p:new V3(s.clip.f[0],s.clip.f[1],s.clip.f[2]),v:new V3(s.clip.f[3],s.clip.f[4],s.clip.f[5])};else CLIP.sim=null;if(genCh)SH.hasT=0;}
 function onMsg(m,from,conn){switch(m.t){
@@ -484,11 +501,11 @@ function near(p,f,d){if(P.f!==f)return false;return P.pos.distanceTo(p)<d;}
 const myName=()=>NET.name;
 function deny(from,t){sendTo(from,{k:'msg',m:t,w:1,snd:'deny'});}
 function hostReq(r,from){switch(r.k){
- case 'door':{const i=r.i;if(S.dead)break;if(!S.doors[i]){if(i===3&&S.doors[2]&&!S.ovr)return deny(from,'Inner door open — enable OVERRIDE');if(i===2&&S.doors[3]&&!S.ovr)return deny(from,'Outer hatch open — enable OVERRIDE');}
-  S.doors[i]=S.doors[i]?0:1;if(S.doors[i])S.cyc=0;
-  if(i===3&&S.doors[3]){const env=envP(SH.pos);if(S.lock>.15&&env<.5){sendEv({k:'blast',p:S.lock});}S.lock=env;}break;}
+ case 'dpos':{const i=r.i;if(S.dead)break;let v=clamp(+r.v||0,0,1);if(doorLocked(i)&&S.doors[i]<=.03&&v>S.doors[i]){v=S.doors[i];if(r.rel)return deny(from,lockMsg(i));}
+  S.doors[i]=v;S.dv[i]=r.rel?clamp(+r.vel||0,-4,4):0;S.dgT[i]=r.rel?0:.3;if(v>.05)S.cyc=0;break;}
+ case 'dshove':{const i=r.i;if(S.dead)break;if(r.v>0&&doorLocked(i)&&S.doors[i]<=.03)return deny(from,lockMsg(i));S.dv[i]=clamp(r.v,-4,4);S.dgT[i]=0;S.cyc=0;break;}
  case 'ovr':S.ovr^=1;sendEv({k:'msg',m:S.ovr?'⚠ AIRLOCK SAFETY OVERRIDE ENABLED':'Airlock safety restored',w:S.ovr,snd:'beep'});break;
- case 'cycle':if(S.doors[2]||S.doors[3])return deny(from,'Close both airlock doors to cycle');S.cyc=1;sendEv({k:'snd',s:'hiss'});break;
+ case 'cycle':if(S.doors[2]>.05||S.doors[3]>.05)return deny(from,'Close both airlock doors to cycle');S.cyc=1;sendEv({k:'snd',s:'hiss'});break;
  case 'seat':if(r.on){if(S.pilot&&S.pilot!==from)return deny(from,'Pilot seat is taken');S.pilot=from;}else if(S.pilot===from)S.pilot=null;break;
  case 'auto':if(!SH.landed)return deny(from,'Auto launch only works from the ground');if(S.auto)break;S.auto=1;S.autoC=10;sendEv({k:'msg',m:'AUTO LAUNCH — T-10. Hold on to something.',s:4});break;
  case 'autoDone':S.auto=0;sendEv({k:'msg',m:'Ascent complete. You have the ship.',s:5,snd:'beep'});break;
@@ -508,11 +525,15 @@ function newBreach(){if(S.br.length>=6)return;const r=Math.random();let p,n;
  else{let z=rand(-12.5,9.2);if(z>6.5&&z<9)z=rand(-12.5,5.5);p=[2.75,rand(.4,2.8),z];n=[1,0,0];}
  S.br.push({id:S.brId++,p,n,pl:0,h:0,z:p[2]>6?'l':'c'});sendEv({k:'msg',m:'⚠ HULL BREACH — '+(n[1]?'roof':n[0]<0?'left side':'right side'),w:1,snd:'clang'});}
 function hostDestroy(why){if(S.dead)return;S.dead=1;S.deadT=7;S.pilot=null;S.auto=0;sendEv({k:'boom',p:[SH.pos.x,SH.pos.y,SH.pos.z],w:why});sendSys();}
-function hostRespawn(){S.dead=0;S.gen++;S.hull=100;S.br=[];S.doors=[0,0,0,0];S.cab=1;S.lock=1;S.cyc=0;S.vent=0;S.ovr=0;S.clip={h:null,a:null,f:null};S.reel=0;S.auto=0;CLIP.sim=null;resetShip();sendSys();netSend(shPacket());sendEv({k:'msg',m:'A new ship is waiting on the Earth launch pad',s:5});}
-let mmT=60,autoTick=0,sysT=0;
+function hostRespawn(){S.dead=0;S.gen++;S.hull=100;S.br=[];S.doors=[0,0,0,0];S.dv=[0,0,0,0];S.dgT=[0,0,0,0];S.cab=1;S.lock=1;S.cyc=0;S.vent=0;S.ovr=0;S.clip={h:null,a:null,f:null};S.reel=0;S.auto=0;CLIP.sim=null;resetShip();sendSys();netSend(shPacket());sendEv({k:'msg',m:'A new ship is waiting on the Earth launch pad',s:5});}
+let mmT=60,autoTick=0,sysT=0;const HS={outWas:false};
 function hostStep(dt){
  if(S.dead){S.deadT-=dt;if(S.deadT<=0)hostRespawn();return;}
- const inner=S.doors[2]>0,outer=S.doors[3]>0,env=envP(SH.pos);let nc=0,nl=0;for(const b of S.br){if(b.pl&&b.h>=3)continue;b.z==='l'?nl++:nc++;}
+ for(let i=0;i<4;i++){if(S.dgT[i]>0){S.dgT[i]-=dt;continue;}if(Math.abs(S.dv[i])<.002){S.dv[i]=0;continue;}if(S.dv[i]>0&&doorLocked(i)&&S.doors[i]<=.03){S.dv[i]=0;continue;}
+  let p=S.doors[i]+S.dv[i]*dt;if(p<=0){if(S.dv[i]<-.9){const d=DOORS[i];sendEv({k:'snd',s:'door',p:[d.m.position.x,d.m.position.y,d.m.position.z]});}S.dv[i]=S.dv[i]<-1.6?-S.dv[i]*.08:0;p=0;}
+  if(p>=1){p=1;S.dv[i]=S.dv[i]>1?-S.dv[i]*.12:0;}S.dv[i]*=Math.exp(-1.4*dt);S.doors[i]=p;}
+ const outNow=S.doors[3]>.05;if(outNow&&!HS.outWas){const env=envP(SH.pos);if(S.lock>.15&&env<.5)sendEv({k:'blast',p:S.lock});S.lock=env;S.cyc=0;}HS.outWas=outNow;
+ const inner=S.doors[2]>.05,outer=S.doors[3]>.05,env=envP(SH.pos);let nc=0,nl=0;for(const b of S.br){if(b.pl&&b.h>=3)continue;b.z==='l'?nl++:nc++;}
  if(outer){S.lock=lerp(S.lock,env,clamp(dt*2,0,1));if(inner){S.cab=lerp(S.cab,env,clamp(dt*.25,0,1));}}
  S.vent=outer&&inner&&S.cab>.04&&env<.5?1:0;
  if(inner&&!outer){const m=(S.cab*5+S.lock)/6;S.cab=lerp(S.cab,m,clamp(dt*3,0,1));S.lock=lerp(S.lock,m,clamp(dt*3,0,1));}
@@ -524,7 +545,7 @@ function hostStep(dt){
  if(!SH.landed&&!S.dead&&atmoDens(SH.body,SH.alt)<.01){const rate=FIELD.reg==='b'?1/22:FIELD.reg==='r'?1/16:1/260;mmT-=dt*rate*60;if(mmT<=0){mmT=60*rand(.6,1.4);S.hull-=3;newBreach();if(S.hull<=0)hostDestroy('Hull shredded by debris');}}
  // free clip
  if(CLIP.sim){S.clip.f=[CLIP.sim.p.x,CLIP.sim.p.y,CLIP.sim.p.z,CLIP.sim.v.x,CLIP.sim.v.y,CLIP.sim.v.z];if(S.reel&&CLIP.sim.p.distanceTo(ANCHOR)<1){S.clip={h:null,a:null,f:null};CLIP.sim=null;S.reel=0;sendSys();}}
- sysT-=dt;if(sysT<=0){sysT=.25;sendSys();}}
+ sysT-=dt;if(sysT<=0){sysT=S.dv.some(v=>Math.abs(v)>.01)||S.dgT.some(v=>v>0)?.066:.25;sendSys();}}
 
 // ---------------- ship flight (authority) ----------------
 const _g=new V3(),_lv=new V3(),_gl=new V3(),_a=new V3(),_w=new V3(),_n=new V3(),_iq=new Q(),_q1=new Q(),_sp=new V3(),_tt=new V3();
@@ -589,7 +610,7 @@ function toggleCruise(){const isPilot=S.pilot===NET.myId;if(!isPilot)return msg(
  const [nb,na]=nearestBody(SH.pos);SH.body=nb;SH.alt=na;const altS=Math.min(na,SH.pos.length()-SUN.R);if(altS<15000)return msg('Too close to '+(altS===na?nb.name:'the Sun')+' for cruise (need 15 km)',3,1);if(SH.landed)return msg('Take off first',3,1);SH.cr=1;SH.crV=SH.vel.length();msg('CRUISE DRIVE ENGAGED');SFX.beep();}
 function toggleFA(){if(S.pilot!==NET.myId)return msg('Only the pilot can change flight assist',3,1);SH.fa=SH.fa?0:1;msg('Flight assist '+(SH.fa?'ON':'OFF — pure Newtonian, good luck'),3,!SH.fa);}
 function cycleTarget(d){TGT=(TGT+d+B.length)%B.length;msg('Target: '+B[TGT].name,2);SFX.beep();}
-function toggleSeat(){if(P.seat){P.seat=0;req({k:'seat',on:0});P.pos.set(.6,0,-10.4);msg('Left the pilot seat');}else{if(S.pilot&&S.pilot!==NET.myId)return msg('Seat taken',2,1);P.seat=1;req({k:'seat',on:1});P.vel.set(0,0,0);P.yaw=0;msg('Pilot seat. '+(XR()?'Y':'X')+' to stand up.',4);}}
+function toggleSeat(){if(P.seat){P.seat=0;CTL.L=CTL.R=null;req({k:'seat',on:0});P.pos.set(.6,0,-10.4);msg('Left the pilot seat');}else{if(S.pilot&&S.pilot!==NET.myId)return msg('Seat taken',2,1);P.seat=1;req({k:'seat',on:1});P.vel.set(0,0,0);P.yaw=0;msg('Pilot seat. '+(XR()?'Y':'X')+' to stand up.',4);}}
 
 // ---------------- clip / tether ----------------
 const CLIP={sim:null,throwT:0};const _up2=new V3();
@@ -659,12 +680,15 @@ function playerStep(dt){
  const venting=P.f==='s'&&S.vent&&zoneOf(_tt.copy(P.pos).setY(P.pos.y+1))!=='out';
  if(gl>.5&&P.ground&&!venting){const f2=fw.clone().addScaledVector(gUp,-fw.dot(gUp)).normalize(),r2=new V3().crossVectors(f2,gUp).normalize();const want=f2.multiplyScalar(mz).addScaledVector(r2,mx);if(want.lengthSq()>1)want.normalize();want.multiplyScalar(run?4.5:2.6);
   const vy=P.vel.dot(gUp);const hv=P.vel.clone().addScaledVector(gUp,-vy);hv.lerp(want,clamp(dt*10,0,1));P.vel.copy(hv).addScaledVector(gUp,vy);if(jump)P.vel.addScaledVector(gUp,Math.min(6,3.2+ (9.8-Math.min(9.8,gl))*.35));}
- else if(P.near<.75&&!anchored){const want=fw.clone().multiplyScalar(mz).addScaledVector(rt,mx);if(want.lengthSq()>.01){want.normalize().multiplyScalar(run?2.6:1.5);P.vel.lerp(want,clamp(dt*4,0,1));}
-  if(jump&&P.pushCd<=0){P.vel.addScaledVector(fw,3.5);P.pushCd=.5;}if(brake)P.vel.multiplyScalar(Math.exp(-10*dt));}
+ else if(!anchored){const want=fw.clone().multiplyScalar(mz).addScaledVector(rt,mx);
+  if(!XR()&&want.lengthSq()>.01){want.normalize();if(P.near<.75)P.vel.lerp(want.multiplyScalar(run?2.6:1.5),clamp(dt*4,0,1));else if(gl<.5){P.vel.addScaledVector(want,(run?3:2)*dt);const sp=P.vel.length();if(sp>3.5)P.vel.multiplyScalar(3.5/sp);}}
+  if(jump&&P.pushCd<=0&&P.near<.75){P.vel.addScaledVector(fw,3.5);P.pushCd=.5;}if(brake&&P.near<.75)P.vel.multiplyScalar(Math.exp(-10*dt));}
+ if(XR()&&gl<.5&&!anchored&&!P.seat){let swam=false;for(const k of ['L','R']){if(!P.arms[k]||HD[k].held||DRAG[k]||CTL[k]||!(IN[k].grip>.5))continue;const st=_w.subVectors(HD[k].vel,P.vel);if(st.length()>.3){P.vel.addScaledVector(st,-2.4*dt);swam=true;}}
+  if(swam){const sp=P.vel.length();if(sp>5)P.vel.multiplyScalar(5/sp);if(!P.swimTip){P.swimTip=1;}}else if(!P.swimTip&&gl<.5){P.swimTip=1;msg('Zero-g: hold grip and pull your arms back to swim',6);}}
  if(gl>.5&&P.ground&&!venting&&mx===0&&mz===0)P.vel.multiplyScalar(Math.exp(-6*dt));
  if(!anchored)P.pos.addScaledVector(P.vel,dt);
  placeRig();centers();playerCollide();
- if(P.f==='s'){for(const d of DOORS){if(d.t<d.prev&&d.t>0){for(let k=0;k<3;k++){if(sphereBox(_c[k],RAD[k]*.8,d.s,_pn)>0&&d.crushCd<=0){d.crushCd=1;hurt(30,'Crushed by a closing door');blood('s',_c[k],25,2);const ax=d.axis==='x'?'z':'x';const s=_c[1][ax]-(d.base.min[ax]+d.base.max[ax])/2;P.vel.setComponent(ax==='x'?0:2,(s>=0?1:-1)*3);break;}}}}}
+ if(P.f==='s'){for(const d of DOORS){if(d.spd<-1.1&&d.t>0){for(let k=0;k<3;k++){if(sphereBox(_c[k],RAD[k]*.8,d.s,_pn)>0&&d.crushCd<=0){d.crushCd=1;hurt(30,'Crushed by a closing door');blood('s',_c[k],25,2);const ax=d.axis==='x'?'z':'x';const s=_c[1][ax]-(d.base.min[ax]+d.base.max[ax])/2;P.vel.setComponent(ax==='x'?0:2,(s>=0?1:-1)*3);break;}}}}}
  frameSwitch();}
 function respawn(){P.dead=0;P.hp=100;P.o2=100;P.food=Math.max(P.food,70);P.water=Math.max(P.water,70);P.arms={L:1,R:1};P.visor=0;P.bleed=0;P.seat=0;P.f='s';const pod=PODS[P.pod]||PODS[0];P.pos.copy(pod).add(new V3(.6,0,0));P.vel.set(0,0,0);P.yaw=-Math.PI/2;
  document.getElementById('dead').style.display='none';blackPlane.material.opacity=0;msg('You wake up in your sleep pod',3);}
@@ -714,6 +738,11 @@ function deskSwing(){headF(_hd);camDirF(_n);const tip=_hd.clone().addScaledVecto
  camera.getWorldPosition(_pw);camera.getWorldDirection(_w);for(const [id,r] of REM){remoteWorld(r,'head',_a);const t=_tt.subVectors(_a,_pw).dot(_w);if(t>0&&t<1.8&&_pw.clone().addScaledVector(_w,t).distanceTo(_a)<.45){sendHit(id,22,1,'Hammered');SFX.clang();sendEv({k:'gore',f:r.s.f,p:remoteFramePos(r,'head'),n:12});return;}
   remoteWorld(r,'mid',_a);const t2=_tt.subVectors(_a,_pw).dot(_w);if(t2>0&&t2<1.8&&_pw.clone().addScaledVector(_w,t2).distanceTo(_a)<.5){sendHit(id,16,0,'Hammered');sendEv({k:'gore',f:r.s.f,p:remoteFramePos(r,'mid'),n:8});return;}}}
 function remoteFramePos(r,part){const w=remoteWorld(r,part,new V3());if(r.s.f==='s')SHIP.g.worldToLocal(w);return [w.x,w.y,w.z];}
+function ctlYaw(k){const q=handObj(k).getWorldQuaternion(new Q()).premultiply(_iqS);return new THREE.Euler().setFromQuaternion(q,'YXZ').y;}
+function dragDoor(k,dt){const dr=DRAG[k],d=DOORS[dr.i],h=HD[k];let t=clamp(dr.p0+(h.pos[d.axis]-dr.h0)/d.off,0,1);
+ if(doorLocked(d.i)&&d.t<=.03&&t>d.t){t=d.t;const now=performance.now();if(now-dr.dn>1500){dr.dn=now;msg(lockMsg(d.i),2,1);SFX.deny();}}
+ dr.vel=lerp(dr.vel,(t-d.t)/Math.max(dt,1e-3),.4);d.t=t;dr.st-=dt;if(dr.st<=0){dr.st=.05;req({k:'dpos',i:d.i,v:t});}}
+function releaseDrag(k){const dr=DRAG[k];if(!dr)return;DRAG[k]=null;const d=DOORS[dr.i];req({k:'dpos',i:d.i,v:d.t,rel:1,vel:clamp(dr.vel,-4,4)});}
 function grabItem(k,it){it.held=k;HD[k].held=it;handObj(k).add(it.mesh);it.mesh.position.set(0,0,-.04);it.mesh.rotation.set(0,0,0);if(it.type==='plate')it.mesh.rotation.x=-Math.PI/2;it.thrown=false;it.owner='me';
  if(!XR()&&k==='R')it.mesh.position.set(0,0,-.05);SFX.thud();}
 function dropHeld(k,vel){const it=HD[k].held;if(!it)return;HD[k].held=null;if(it.type==='clip'){removeItem(it);const p=HD[k].pos;req({k:'clipThrow',f:[p.x,p.y,p.z,vel.x,vel.y,vel.z]});CLIP.throwT=vel.length()>1?3:0;return;}
@@ -734,6 +763,7 @@ function deskTarget(){hintT='';if(P.dead)return null;if(P.f==='s'){let best=null
   for(const s of SRC){const t=rayDist(s.p,s.r);if(t<bd){bd=t;best={kind:'src',s,label:'take '+s.type};}}
   if(!S.clip.h&&!S.clip.a){const t=rayDist(CLIP.sim?CLIP.sim.p:HOOK,.25);if(t<bd){bd=t;best={kind:'clip',label:'take tether clip'};}}
   for(const it of ITEMS){if(it.held||it.f!==P.f)continue;const t=rayDist(it.pos,.25);if(t<bd){bd=t;best={kind:'item',it,label:'pick up '+it.type};}}
+  for(const d of DOORS)for(const hp of [...handlePts(d),d.t<.5?d.m.position.clone().setY(1.2):d.base.min.clone().add(d.base.max).multiplyScalar(.5).setY(1.2)]){const t=rayDist(hp,.45);if(t<bd){bd=t;best={kind:'door',d,label:d.t<.5?'slide door open':'SLAM door shut'};}}
   if(best)hintT='[E] '+best.label;return best;}
  for(const it of ITEMS){if(it.held||it.f!==P.f)continue;const t=rayDist(it.pos,.25);if(t<9){hintT='[E] pick up '+it.type;return {kind:'item',it};}}return null;}
 function interact(dt){
@@ -743,7 +773,13 @@ function interact(dt){
   _hw.set(0,0,-.3);o.localToWorld(_hw);toFrame(_hw,h.hpos);h.hvel.lerp(_w.subVectors(h.hpos,h.hprev).divideScalar(Math.max(dt,1e-3)),.5);h.hprev.copy(h.hpos);h.cd-=dt;}
  if(P.dead)return;
  if(XR()){
-  for(const k of ['L','R']){const h=HD[k];if(!P.arms[k]){if(h.held)dropHeld(k,new V3());h.anc=null;continue;}
+  for(const k of ['L','R']){const h=HD[k];if(!P.arms[k]){if(h.held)dropHeld(k,new V3());h.anc=null;releaseDrag(k);CTL[k]=null;continue;}
+   if(DRAG[k]){if(rel(k,'grip'))releaseDrag(k);else dragDoor(k,dt);continue;}
+   if(CTL[k]){if(rel(k,'grip')||!P.seat)CTL[k]=null;continue;}
+   if(edge(k,'grip')&&!h.held&&P.f==='s'){
+    if(h.pos.distanceTo(stickGrip())<.15||h.pos.distanceTo(thrGrip())<.15){const isStick=h.pos.distanceTo(stickGrip())<h.pos.distanceTo(thrGrip());
+     if(S.pilot&&S.pilot!==NET.myId){msg(nameOf(S.pilot)+' is flying',2,1);continue;}if(!P.seat)toggleSeat();CTL[k]=isStick?'stick':'thr';if(isStick)STICK.yaw0=ctlYaw(k);SFX.thud();continue;}
+    if(!P.seat){const d=findHandle(h.pos,.15);if(d){DRAG[k]={i:d.i,p0:d.t,h0:h.pos[d.axis],vel:0,st:0,dn:0};SFX.thud();continue;}}}
    if(P.seat)continue;
    if(edge(k,'grip')){if(!h.held&&!tryGrab(k)){// climb anchor
      let ok=false;if(P.f==='s')for(const s of SOL){if(sphereBox(h.pos,.12,s,_pn)>0){ok=true;break;}}
@@ -762,7 +798,8 @@ function interact(dt){
   if(!P.seat&&edge('L','a')&&S.clip.a===NET.myId){req({k:'clipDetach',f:[P.pos.x,P.pos.y+1,P.pos.z,0,0,0]});msg('Unclipped from the tether',2);}
  }else{
   const tgt=deskTarget();
-  if(KEYS.has('KeyE')&&!P._ed&&!P.seat){if(tgt){if(tgt.kind==='btn'){tgt.b.act();SFX.beep();}else if(tgt.kind==='item'){const k=!HD.R.held&&P.arms.R?'R':(!HD.L.held&&P.arms.L?'L':null);if(k)grabItem(k,tgt.it);}
+  if(KEYS.has('KeyE')&&!P._ed&&!P.seat){if(tgt){if(tgt.kind==='btn'){tgt.b.act();SFX.beep();}else if(tgt.kind==='door'){req({k:'dshove',i:tgt.d.i,v:tgt.d.t<.5?2.2:-2.8});SFX.thud();}
+   else if(tgt.kind==='item'){const k=!HD.R.held&&P.arms.R?'R':(!HD.L.held&&P.arms.L?'L':null);if(k)grabItem(k,tgt.it);}
    else if(tgt.kind==='src'){const k=!HD.R.held&&P.arms.R?'R':(!HD.L.held&&P.arms.L?'L':null);if(k)spawnInHand(k,tgt.s.type);}
    else if(tgt.kind==='clip'){const k=!HD.R.held&&P.arms.R?'R':(!HD.L.held&&P.arms.L?'L':null);if(k){req({k:'clipTake'});grabItem(k,spawnItem('clip','s',HD[k].pos.clone()));}}}}
   else if(KEYS.has('KeyE')&&!P._ed&&P.seat){}
@@ -826,14 +863,14 @@ function drawScreens(){const t=B[TGT];const dist=SH.pos.distanceTo(t.pos)-t.R;co
   if(S.br.length){x.fillStyle='#ff5040';x.fillText('⚠ '+S.br.length+' HULL BREACH'+(S.br.length>1?'ES':''),14,232);}scrPilot.t.needsUpdate=true;}
  {const x=scrEng.x;x.fillStyle='#120a04';x.fillRect(0,0,512,256);x.fillStyle='#ffb060';x.font='bold 24px system-ui,Arial';x.textAlign='left';x.fillText('ENGINEERING',14,32);
   bar(x,14,64,230,S.cab,'#40a0ff','CABIN '+Math.round(S.cab*100)+'%');bar(x,262,64,230,S.lock,'#40a0ff','AIRLOCK '+Math.round(S.lock*100)+'%');bar(x,14,108,230,S.hull/100,'#40d080','HULL '+Math.round(S.hull)+'%');bar(x,262,108,230,SH.heat/100,'#ff7030','HEAT '+Math.round(SH.heat));
-  x.font='18px system-ui,Arial';x.fillStyle=S.ovr?'#ff4040':'#9c9';x.fillText('AIRLOCK SAFETY: '+(S.ovr?'OVERRIDDEN':'ON')+'   HATCH '+(S.doors[3]?'OPEN':'SHUT'),14,152);
+  x.font='18px system-ui,Arial';x.fillStyle=S.ovr?'#ff4040':'#9c9';x.fillText('AIRLOCK SAFETY: '+(S.ovr?'OVERRIDDEN':'ON')+'   HATCH '+(S.doors[3]>.05?'OPEN':'SHUT'),14,152);
   x.fillStyle='#ff6050';S.br.slice(0,4).forEach((b,i)=>x.fillText('BREACH '+(b.n[1]?'ROOF':b.n[0]<0?'LEFT':'RIGHT')+' z'+b.p[2].toFixed(1)+(b.pl?'  plate '+b.h+'/5':''),14,180+i*22));if(!S.br.length){x.fillStyle='#9c9';x.fillText('No breaches',14,180);}scrEng.t.needsUpdate=true;}
  {const x=scrScan.x;x.fillStyle='#06120a';x.fillRect(0,0,512,256);x.fillStyle='#80ffb0';x.font='bold 24px system-ui,Arial';x.textAlign='left';x.fillText('SCANNER — '+t.name,14,32);x.font='17px system-ui,Arial';x.fillStyle='#bfe';
   x.fillText('Distance '+fmtD(Math.max(0,dist))+'   Gravity '+(t.g||0).toFixed(1)+' m/s²',14,62);x.fillText(t.gas?'Gas giant — no surface':'Solid surface — landable',14,86);
   wrapText(x,t.haz,14,112,480,20);x.fillStyle='#ffd060';x.fillText('LOGBOOK '+P.visited.size+'/'+B.length+': '+[...P.visited].join(', '),14,170,484);
   x.fillStyle='#9ab';x.fillText(FIELD.reg==='b'?'⚠ ASTEROID BELT — debris strikes likely':FIELD.reg==='r'?'⚠ RING ICE — debris strikes likely':'',14,210);scrScan.t.needsUpdate=true;}
  {const x=scrLock.x;x.fillStyle='#0a0a12';x.fillRect(0,0,512,256);x.textAlign='center';x.font='bold 30px system-ui,Arial';x.fillStyle=S.lock>.5?'#60e090':'#ff5040';x.fillText('AIRLOCK '+Math.round(S.lock*100)+'%'+(S.cyc?' CYCLING…':''),256,60);
-  x.font='22px system-ui,Arial';x.fillStyle='#cde';x.fillText('INNER '+(S.doors[2]?'OPEN':'SHUT')+'   HATCH '+(S.doors[3]?'OPEN':'SHUT'),256,110);x.fillStyle=S.ovr?'#ff4040':'#9c9';x.fillText('SAFETY '+(S.ovr?'OVERRIDDEN':'ON')+'   ROPE '+(S.reel?'REELING':'FREE'),256,150);
+  x.font='22px system-ui,Arial';x.fillStyle='#cde';x.fillText('INNER '+(S.doors[2]>.05?'OPEN':'SHUT')+'   HATCH '+(S.doors[3]>.05?'OPEN':'SHUT'),256,110);x.fillStyle=S.ovr?'#ff4040':'#9c9';x.fillText('SAFETY '+(S.ovr?'OVERRIDDEN':'ON')+'   ROPE '+(S.reel?'REELING':'FREE'),256,150);
   x.fillStyle='#ffd060';x.fillText(S.clip.a?'Tether on: '+nameOf(S.clip.a):S.clip.h?'Tether held by '+nameOf(S.clip.h):CLIP.sim?'Tether floating':'Tether on hook',256,195);scrLock.t.needsUpdate=true;}}
 function wrapText(x,t,X,Y,w,lh){let line='',y=Y;for(const word of t.split(' ')){const tt=line+word+' ';if(x.measureText(tt).width>w){x.fillText(line,X,y);line=word+' ';y+=lh;}else line=tt;}x.fillText(line,X,y);}
 const eta=s=>{s=Math.round(s);if(!isFinite(s)||s>359999)return '--';const m=Math.floor(s/60);return (m>59?Math.floor(m/60)+'h ':'')+String(m%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
@@ -860,7 +897,12 @@ addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domEl
 // ---------------- main loop ----------------
 let started=false,last=performance.now(),pT=0,shT=0,hudT=0;
 function pilotInput(dt){SHIN.pitch=SHIN.yaw=SHIN.roll=SHIN.thr=SHIN.thrRaw=SHIN.lat=SHIN.vert=0;if(!P.seat||S.pilot!==NET.myId)return;
- if(XR()){SHIN.thr=-IN.L.y;SHIN.thrRaw=-IN.L.y;SHIN.lat=IN.L.x;SHIN.yaw=-IN.R.x;SHIN.pitch=IN.R.y;SHIN.roll=(IN.L.trig-IN.R.trig);SHIN.vert=(IN.R.a?1:0)-(IN.R.b?1:0);
+ if(XR()){const sk=CTL.L==='stick'?'L':CTL.R==='stick'?'R':null,tk=CTL.L==='thr'?'L':CTL.R==='thr'?'R':null,dz=v=>Math.abs(v)<.08?0:v;
+  if(sk){const h=HD[sk].pos;SHIN.pitch=clamp(dz((h.z-STICK.piv.z)/.13),-1,1);SHIN.roll=clamp(-dz((h.x-STICK.piv.x)/.13),-1,1);let yw=ctlYaw(sk)-STICK.yaw0;yw=Math.atan2(Math.sin(yw),Math.cos(yw));SHIN.yaw=clamp(dz(yw/.5)-IN[sk].x,-1,1);}
+  else{SHIN.yaw=-IN.R.x;SHIN.pitch=IN.R.y;SHIN.roll=(IN.L.trig-IN.R.trig);}
+  if(tk){const t=clamp((HD[tk].pos.z-THR.z0)/(THR.z1-THR.z0),0,1);THR.t=t;SH.thr=thrFromT(t);SHIN.thrRaw=t<.08?-.5:(t-.08)/.92;SHIN.vert=-IN[tk].y;SHIN.lat=IN[tk].x;}
+  else if(!sk||sk==='R'){SHIN.thr=-IN.L.y;SHIN.thrRaw=-IN.L.y;SHIN.lat=IN.L.x;}
+  SHIN.vert+=(IN.R.a?1:0)-(IN.R.b?1:0);
   if(edge('L','a'))toggleCruise();if(edge('L','b'))toggleSeat();if(edge('L','st'))toggleFA();}
  else{msx=clamp(msx*.88+mdx*.012,-1,1);msy=clamp(msy*.88+mdy*.012,-1,1);
   SHIN.thr=(KEYS.has('KeyW')?1:0)-(KEYS.has('KeyS')?1:0);SHIN.thrRaw=SHIN.thr;SHIN.yaw=clamp(-msx+((KEYS.has('KeyA')?1:0)-(KEYS.has('KeyD')?1:0)),-1,1);SHIN.pitch=clamp(-msy,-1,1);
@@ -882,6 +924,8 @@ function environment(dt){camera.getWorldPosition(_cw);stars.position.copy(_cw);
  const hc=clamp((SH.heat-40)/60,0,1);M.hull.emissive.setRGB(.14+hc*.9,.15+hc*.3,.17);
  M.eng.opacity=clamp(SH.main,0,1)*.9;M.lift.opacity=clamp(SH.lift,0,1)*.8;
  lamp.intensity=P.lampOn?30:0;
+ {const mine=S.pilot===NET.myId;const pp=mine?SHIN.pitch:clamp(SH.av.x/.8,-1,1),rr=mine?SHIN.roll:clamp(SH.av.z/1.2,-1,1),yy=mine?SHIN.yaw:clamp(SH.av.y/.6,-1,1);STICK.g.rotation.set(pp*.35,yy*.35,rr*.35);
+  const t=(CTL.L==='thr'||CTL.R==='thr')?THR.t:tFromThr(SH.thr);THR.g.position.set(THR.x,THR.y,lerp(THR.z0,THR.z1,t));}
  // markers
  const inCockpit=P.f==='s'&&(P.seat||P.pos.z<-6||zoneOf(P.pos)==='out');const t=B[TGT];
  if(inCockpit&&!S.dead){const d=_n.subVectors(t.pos,_cw);const dist=d.length()-t.R;d.normalize();tgtMark.visible=true;tgtMark.position.copy(_cw).addScaledVector(d,60);setMark(tgtMark,t.name+'  '+fmtD(Math.max(0,dist)),'#ffd060');}else tgtMark.visible=false;
@@ -907,10 +951,9 @@ function frame(){const now=performance.now();let dt=Math.min(.05,(now-last)/1000
  if(auth)shipStep(dt);else shipFollow(dt);
  SHIP.g.visible=!S.dead;SHIP.g.position.copy(SH.pos);SHIP.g.quaternion.copy(SH.q);SHIP.g.updateMatrixWorld(true);_iqS.copy(SH.q).invert();
  if(NET.isHost)hostStep(dt);
- for(const d of DOORS){d.prev=d.t;d.t=S.doors[d.i]?Math.min(1,d.t+dt*1.3):Math.max(0,d.t-dt*4.5);d.crushCd-=dt;const o=d.t*d.off,ax=d.axis;d.s.min.copy(d.base.min);d.s.max.copy(d.base.max);d.s.min[ax]+=o;d.s.max[ax]+=o;
+ for(const d of DOORS){const before=d.t;d.prev=d.t;const dragged=(DRAG.L&&DRAG.L.i===d.i)||(DRAG.R&&DRAG.R.i===d.i);if(!dragged)d.t=NET.isHost?S.doors[d.i]:lerp(d.t,S.doors[d.i],clamp(dt*14,0,1));d.spd=(d.t-(d.lastT??before))/Math.max(dt,1e-3);d.lastT=d.t;d.crushCd-=dt;const o=d.t*d.off,ax=d.axis;d.s.min.copy(d.base.min);d.s.max.copy(d.base.max);d.s.min[ax]+=o;d.s.max[ax]+=o;
   d.m.position.set((d.s.min.x+d.s.max.x)/2,(d.s.min.y+d.s.max.y)/2,(d.s.min.z+d.s.max.z)/2);
-  if(d.prev>0&&d.t===0&&near(d.m.position,'s',14))SFX.door();
-  if(d.t<d.prev&&P.f==='s'&&!P.dead){const big={min:d.s.min.clone().subScalar(d.axis==='x'?0:.04),max:d.s.max.clone().addScalar(d.axis==='x'?0:.04)};if(d.axis==='x'){big.min.z-=.12;big.max.z+=.12;big.min.x=Math.max(big.min.x,-.72);big.max.x=Math.min(big.max.x,.72);}else{big.min.x-=.12;big.max.x+=.12;big.min.z=Math.max(big.min.z,7);big.max.z=Math.min(big.max.z,8.6);}
+  if(d.spd<-1.1&&P.f==='s'&&!P.dead){const big={min:d.s.min.clone().subScalar(d.axis==='x'?0:.04),max:d.s.max.clone().addScalar(d.axis==='x'?0:.04)};if(d.axis==='x'){big.min.z-=.12;big.max.z+=.12;big.min.x=Math.max(big.min.x,-.72);big.max.x=Math.min(big.max.x,.72);}else{big.min.x-=.12;big.max.x+=.12;big.min.z=Math.max(big.min.z,7);big.max.z=Math.min(big.max.z,8.6);}
    if(big.min.x<big.max.x&&big.min.z<big.max.z)for(const k of (XR()?['L','R']:['R']))if(P.arms[k]&&inBox(HD[k].pos,big))sever(k);}}
  if(!P.dead||1){placeRig();}
  playerStep(dt);placeRig();
