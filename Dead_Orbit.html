@@ -476,7 +476,7 @@ function handleEv(e,from){switch(e.k){
  case 'gore':if(from===NET.myId)break;{const p=new V3(...e.p);blood(e.f,p,e.n);if(e.arm)spawnItem('arm',e.f,p,new V3(...e.v),1);if(e.f==='s'&&near(p,'s',12))SFX.splat();}break;
  case 'throw':if(from===NET.myId)break;spawnItem(e.ty,e.f,new V3(...e.p),new V3(...e.v),1);break;
  case 'boom':{const p=new V3(...e.p);explosion(p);const myW=camera.getWorldPosition(new V3());if(!P.dead&&(P.f==='s'||myW.distanceTo(p)<150))die('Ship destroyed — '+e.w);break;}
- case 'blast':if(P.f==='s'&&!P.dead&&zoneOf(P.pos)==='lock'){P.vel.x+=9*e.p;P.vel.y+=1;msg('Explosive decompression!',3,1);}SFX.hiss();break;
+ case 'blast':if(P.f==='s'&&!P.dead&&zoneOf(_tt.copy(P.pos).setY(P.pos.y+1))==='lock'){P.vel.x+=9*e.p;P.vel.y+=1;msg('Explosive decompression!',3,1);}SFX.hiss();break;
  case 'snd':if(SFX[e.s]&&(!e.p||near(new V3(...e.p),'s',25)))SFX[e.s]();break;}}
 function near(p,f,d){if(P.f!==f)return false;return P.pos.distanceTo(p)<d;}
 
@@ -645,7 +645,7 @@ function playerStep(dt){
  const anchored=HD.L.anc||HD.R.anc;
  if(!anchored)P.vel.addScaledVector(_a,dt);
  // suction when venting
- if(P.f==='s'&&S.vent){const z=zoneOf(P.pos);if(z!=='out'){const t=z==='cab'?new V3(0,1.1,6.2):new V3(3.2,1.3,7.8);const d=t.sub(P.pos);if(d.length()>.2)P.vel.addScaledVector(d.normalize(),22*S.cab*dt);}}
+ if(P.f==='s'&&S.vent){const z=zoneOf(_tt.copy(P.pos).setY(P.pos.y+1));if(z!=='out'){const t=z==='cab'?new V3(0,1.1,6.2):new V3(3.2,1.3,7.8);const d=t.sub(P.pos);if(d.length()>.2)P.vel.addScaledVector(d.normalize(),22*S.cab*dt);}}
  // tether
  if(tethered()&&P.f==='s'){const m=P.pos.clone().add(new V3(0,1,0));const d=m.distanceTo(ANCHOR);const self=(XR()?IN.R.b:KEYS.has('KeyR'));
   if(S.reel||self){const dir=_n.subVectors(ANCHOR,m).normalize();P.vel.lerp(dir.multiplyScalar(2.8),clamp(dt*3,0,1));}
@@ -656,7 +656,7 @@ function playerStep(dt){
  else{mx=(KEYS.has('KeyD')?1:0)-(KEYS.has('KeyA')?1:0);mz=(KEYS.has('KeyW')?1:0)-(KEYS.has('KeyS')?1:0);run=KEYS.has('ShiftLeft');jump=KEYS.has('Space')&&!P._jd;P._jd=KEYS.has('Space');brake=KEYS.has('KeyG');}
  snapCd-=dt;P.pushCd-=dt;
  const fw=camDirF(new V3()),rt=new V3();upF(_up);rt.crossVectors(fw,_up).normalize();
- const venting=P.f==='s'&&S.vent&&zoneOf(P.pos)!=='out';
+ const venting=P.f==='s'&&S.vent&&zoneOf(_tt.copy(P.pos).setY(P.pos.y+1))!=='out';
  if(gl>.5&&P.ground&&!venting){const f2=fw.clone().addScaledVector(gUp,-fw.dot(gUp)).normalize(),r2=new V3().crossVectors(f2,gUp).normalize();const want=f2.multiplyScalar(mz).addScaledVector(r2,mx);if(want.lengthSq()>1)want.normalize();want.multiplyScalar(run?4.5:2.6);
   const vy=P.vel.dot(gUp);const hv=P.vel.clone().addScaledVector(gUp,-vy);hv.lerp(want,clamp(dt*10,0,1));P.vel.copy(hv).addScaledVector(gUp,vy);if(jump)P.vel.addScaledVector(gUp,Math.min(6,3.2+ (9.8-Math.min(9.8,gl))*.35));}
  else if(P.near<.75&&!anchored){const want=fw.clone().multiplyScalar(mz).addScaledVector(rt,mx);if(want.lengthSq()>.01){want.normalize().multiplyScalar(run?2.6:1.5);P.vel.lerp(want,clamp(dt*4,0,1));}
