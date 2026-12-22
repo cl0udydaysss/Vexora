@@ -1908,7 +1908,7 @@ function vrInit(){R.xr.enabled=true;try{R.xr.setFramebufferScaleFactor(.9)}catch
   VR.vig=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(vc),transparent:true,opacity:0,depthTest:false,fog:false}));VR.vig.position.z=-.25;VR.vig.renderOrder=996;VR.vig.visible=false;cam.add(VR.vig);
   VR.fadeM=new THREE.Mesh(new THREE.SphereGeometry(.3,12,8),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0,side:THREE.BackSide,depthTest:false,fog:false}));VR.fadeM.renderOrder=999;VR.fadeM.visible=false;cam.add(VR.fadeM);
   VR.hudCv=cvs(256,128);VR.hud=new THREE.Mesh(new THREE.PlaneGeometry(.13,.065),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(VR.hudCv),transparent:true,fog:false,depthTest:false}));VR.hud.renderOrder=980;
-  if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{VR.supported=ok;$('bvr').style.display=ok?'block':'none'}).catch(()=>{});
+  if(navigator.xr){$('bvr').style.display='block';VR.supported=true;if(navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{VR.supported=ok;if(!ok)$('bvr').textContent='ENTER VR (no headset found)'}).catch(()=>{})}
   $('bvr').onclick=enterVR}
 function attachHand(h,g,c){if(VR.hand[h])g.remove(VR.hand[h].g);const H=mkHand(h);g.add(H.g);VR.hand[h]=H;
   if(h==='left'){const t=mkTorch();H.g.add(t);H.torch=t;H.g.add(VR.hud);VR.hud.position.set(.045,.03,.09);VR.hud.rotation.set(-1.1,1.25,0);if(VR.on)torchToHand(true)}
@@ -2439,8 +2439,10 @@ rainAudio=function(on){if(!AC)return;if(!RAINAUD){const n=Math.floor(AC.sampleRa
 /* frosty trees, snowy roofs */
 (function xmasMats(){MT.pine.color.setHex(0x3a5a4a);if(MT.pine2)MT.pine2.color.setHex(0x8a9aa4);MT.leaf.color.setHex(0x4a4a44);if(MT.leaf2)MT.leaf2.color.setHex(0x9aa0a8);MT.bush.color.setHex(0x7a8a88);MT.roof.color.setHex(0xd8dde4);MT.bench.color.setHex(0x8a7a6a)})();
 
-xmasDecor();
-initFlocks();applySet();vrInit();buildRain();setMenuMode();show('how');schoolOutside(true);relight();
+const BOOTERR=[];const SAFE=(n,f)=>{try{f()}catch(e){console.error(n,e);BOOTERR.push(n+': '+(e&&e.message||e))}};
+SAFE('vr',vrInit);SAFE('christmas',xmasDecor);SAFE('phantoms',initFlocks);SAFE('settings',applySet);SAFE('snow',buildRain);SAFE('menu',setMenuMode);show('how');SAFE('outside',()=>schoolOutside(true));SAFE('lights',relight);
+if(BOOTERR.length){$('mfoot').textContent='Startup problem (please report): '+BOOTERR.join(' | ');$('mfoot').style.color='#e05a48'}
+addEventListener('error',e=>{try{const f=$('mfoot');if(f&&!inRun){f.textContent='Error (please report): '+(e.message||'')+' line '+(e.lineno||'');f.style.color='#e05a48'}}catch(_){}});
 cam.position.set(P.x,1.65,P.z);cam.rotation.set(0,Math.PI,0);const clk=new THREE.Clock();
 $('bhow').onclick=()=>show('how');$('bphow').onclick=()=>show('how');$('bpset').onclick=()=>show('set');$('bpach').onclick=()=>show('ach');
 $('bres').onclick=resumeGame;$('bpskip').onclick=skipIntroNow;$('skipb').onclick=e=>{e.stopPropagation();skipIntroNow()};$('dretry').onclick=restartRun;$('dmenu').onclick=quitToMenu;$('bprst').onclick=restartRun;$('bpquit').onclick=quitToMenu;
