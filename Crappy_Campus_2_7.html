@@ -2621,7 +2621,7 @@ function frame(){const dt=Math.min(clk.getDelta(),.05);
   if(BTM.replay)btmReplayStep(dt);else if(BTM.on){if(!paused||MP.on)btmUpdate(dt)}else if(BTM.phase==='tapes'){}
   else if(!paused||(MP.on&&MP.started&&inRun)){if(INTRO)introUpdate(dt);else if(started||dead||chatting||quiz)update(dt);else if(!inRun)menuIdle(dt)}
   doorStep(dt);if(outsideOn){skyFollow(cam);flagStep(menuT+T2)}
-  if(VR.on)vrPost(dt);else viewmodel(dt);
+  if(VR.on){vrPost(dt);if(VM&&VM.visible)VM.visible=false}else viewmodel(dt);
   if(!VR.on&&((dead&&deathT>4.5)||won))showEnd();
   $('hud').style.visibility=inRun&&!INTRO?'visible':'hidden';{const sv=INTRO&&!VR.on&&!paused&&!(IP.ev&&IP.ev.slammed)&&!(INTRO==='bus'&&IP.ev&&IP.ev.skip);const sb=$('skipb');if(sb.style.display!==(sv?'block':'none'))sb.style.display=sv?'block':'none'}
   if((fr++&1)==0&&!VR.on&&SET.vhs)vhs();
