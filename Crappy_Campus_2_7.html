@@ -86,6 +86,7 @@ button:hover{background:#a8201a;color:#000}
 #tapeov{display:none;position:fixed;inset:0;z-index:6;cursor:pointer}#tapename{position:absolute;left:26px;top:58px;font-size:20px;color:#e8e8e8;text-shadow:2px 0 #f0f,-2px 0 #0ff;letter-spacing:2px}#tapehint{position:absolute;left:26px;bottom:20px;font-size:13px;color:#ccc;opacity:.7}#tapebarw{position:absolute;left:26px;right:26px;bottom:48px;height:4px;background:rgba(255,255,255,.2)}#tapebar{height:100%;width:0;background:#e22}#tapered{position:absolute;inset:0;background:#8a0000;opacity:0;transition:opacity .15s}
 #bmp{border-color:#3a8ac9;color:#a8d8ff}#bmp:hover{background:#3a8ac9;color:#000}#mpname,#mpcodein{background:#111;border:1px solid #555;color:#e8dcb0;font:15px 'Courier New',monospace;padding:5px 8px;width:150px}
 .mpcode{font-size:22px;letter-spacing:4px;margin-bottom:6px}.mpcode b{color:#e05a48;font-size:34px}.mpl div{padding:4px 0;border-bottom:1px solid #2a2a2a}.mpl span{float:right;opacity:.7;font-size:12px}.mproles{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.mproles button{font-size:12px;padding:6px 10px;margin:0}.mproles button.sel{background:#c9433a;color:#000}.mproles button:disabled{opacity:.3}.tape span{margin-left:14px}#mpstatus,#mpstatus2{color:#e0a048;margin-top:8px;font-size:13px}
+#vrgo{display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.92);align-items:center;justify-content:center;cursor:pointer;text-align:center}#vrgo b{display:block;font-size:28px;letter-spacing:6px;color:#e05a48;margin-bottom:18px}#vrgo span{display:block;font-size:64px;letter-spacing:8px;color:#e8dcb0;border:3px solid #c9433a;padding:30px 60px}#vrgo small{display:block;margin-top:18px;font-size:16px;opacity:.7}
 </style></head><body>
 <div id="vig"></div><div id="slat"></div>
 <div id="hud">BOOKS <span id="fc">0</span>/8 &nbsp; SOAP <span id="sc">0</span><div class="bar"><div id="fill"></div></div>MIC<div class="bar"><div id="mfill"></div></div></div>
@@ -166,7 +167,7 @@ button:hover{background:#a8201a;color:#000}
 </div></div>
 <div id="quick" style="display:none">CLICK TO START THE NEXT RUN</div>
 <div id="fade"></div>
-<div id="cross"></div><div id="btmhud"></div><canvas id="bsk" width="240" height="260"></canvas><div id="bquiz"></div><div id="tapeov"><div id="tapered"></div><div id="tapename"></div><div id="tapehint">ESC / CLICK / TRIGGER: STOP</div><div id="tapebarw"><div id="tapebar"></div></div></div><div id="skipb" style="display:none;position:fixed;right:18px;top:18px;z-index:40;padding:9px 16px;background:rgba(6,6,8,.78);border:2px solid #a8201a;color:#e8dcb0;font:bold 15px 'Courier New',monospace;cursor:pointer;letter-spacing:1px">SKIP INTRO &#9654;&#9654; <span style="color:#a89c80;font-weight:normal">[ENTER]</span></div>
+<div id="vrgo"><div><b></b><span>ENTER VR</span><small>Point at the screen and pull the trigger anywhere</small></div></div><div id="cross"></div><div id="btmhud"></div><canvas id="bsk" width="240" height="260"></canvas><div id="bquiz"></div><div id="tapeov"><div id="tapered"></div><div id="tapename"></div><div id="tapehint">ESC / CLICK / TRIGGER: STOP</div><div id="tapebarw"><div id="tapebar"></div></div></div><div id="skipb" style="display:none;position:fixed;right:18px;top:18px;z-index:40;padding:9px 16px;background:rgba(6,6,8,.78);border:2px solid #a8201a;color:#e8dcb0;font:bold 15px 'Courier New',monospace;cursor:pointer;letter-spacing:1px">SKIP INTRO &#9654;&#9654; <span style="color:#a89c80;font-weight:normal">[ENTER]</span></div>
 <div id="dscreen" style="display:none"><div class="dbox"><h2 id="dtitle">YOU DIED</h2><p id="dmsg"></p><button id="dretry" class="primary">TRY AGAIN</button><button id="dmenu">MAIN MENU</button><div class="dhint">Enter, Space or R to try again</div></div></div>
 <div id="quiz"><div id="qt">CLASS IS IN SESSION</div><div id="qs"></div><div id="qq"></div><input id="qin" autocomplete="off" inputmode="numeric" placeholder="answer, Enter"><div id="qm">15 correct answers in 35 seconds</div></div><div id="pa"></div>
 <canvas id="att"></canvas><canvas id="sk" width="240" height="240"></canvas><div id="bluev"></div><div id="cure"><div id="ct2"></div><div id="cq"></div><div id="co"></div><div id="cm">Press SPACE on the reaction window to break free.</div></div>
@@ -176,7 +177,7 @@ button:hover{background:#a8201a;color:#000}
 <script>
 /* multiplayer rooms rebuild the exact same school from the room's seed */
 const MPQ=(()=>{try{const u=new URLSearchParams(location.search),c=u.get('cc'),s=+u.get('seed');return c&&s?{code:c.toUpperCase().slice(0,8),seed:s}:null}catch(e){return null}})();const RNG0=Math.random;
-if(MPQ){let a=MPQ.seed>>>0;Math.random=function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const PAGESEED=MPQ?MPQ.seed:1+Math.floor(RNG0()*2e9);{let a=PAGESEED>>>0;Math.random=function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const W=49,H=34,C=4,D=[[1,0],[-1,0],[0,1],[0,-1]],SPN=[23,32];
 let M=[],ROOMS=[],HL=[],ZN=[];
 function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1))}
@@ -1457,8 +1458,8 @@ function pauseGame(){if(!inRun||paused||dead||won)return;paused=true;syncStarted
 function resumeGame(){if(!paused)return;if(VR.on){paused=false;syncStarted();vrOpenPanel(null);mediaResume();return}
   try{const q=R.domElement.requestPointerLock();q&&q.catch&&q.catch(()=>{})}catch(e){}}
 function onLocked(){if(paused){paused=false;mediaResume()}syncStarted();$('ov').style.display='none'}
-function restartRun(){if(MP.on){location.reload();return}try{sessionStorage.setItem('cc_quick','1')}catch(e){}location.reload()}
-function quitToMenu(){if(MP.on||MPQ){mpLeave();return}try{sessionStorage.removeItem('cc_quick')}catch(e){}location.reload()}
+function restartRun(){if(VR.on)try{sessionStorage.setItem('cc_vr','1')}catch(e){}if(MP.on){location.reload();return}try{sessionStorage.setItem('cc_quick','1')}catch(e){}location.reload()}
+function quitToMenu(){if(VR.on)try{sessionStorage.setItem('cc_vr','1')}catch(e){}if(MP.on||MPQ){mpLeave();return}try{sessionStorage.removeItem('cc_quick')}catch(e){}location.reload()}
 document.addEventListener('pointerlockchange',()=>{if(VR.on)return;const L=!!document.pointerLockElement;
   if(L){onLocked();return}
   if(inRun&&!paused&&!dead&&!won&&!chatting&&!quiz)pauseGame();
@@ -1478,12 +1479,12 @@ function runBegin(){inRun=true;paused=false;setMenuMode();$('ov').style.display=
   syncStarted()}
 /* skip the outside entirely: start just inside the front doors, which are already locked */
 function startRunInside(){INTRO=null;schoolOutside(false);lockDoors(true,true);[P.x,P.z]=cc(...SPN);P.yaw=0;P.pitch=0;T=0;syncStarted();
-  if(!botsInit&&!MPQ){botsInit=1;while(BOTS.length<SET.bots)addBot()}
+  if(!botsInit&&!MPQ&&!MP.on){botsInit=1;while(BOTS.length<SET.bots)addBot()}
   say('The front doors are locked behind you. Find 8 books.',5);paShow('Attention students. Welcome to Crappy Campus. Please proceed to your classrooms.',6)}
 function fadeTo(v,ms){const f=$('fade');f.style.transition='opacity '+(ms||250)+'ms';f.style.opacity=v;VR.fade=v}
 /* menu background: slow drift outside the school at night */
 let menuT=0;
-function menuIdle(dt){menuT+=dt;xmasStep(dt);if(!botsInit&&!MPQ){botsInit=1;while(BOTS.length<SET.bots)addBot()}botsUpdate(dt);wander(JN,1.1,dt);animStep(JN,dt);
+function menuIdle(dt){menuT+=dt;xmasStep(dt);if(!botsInit&&!MPQ&&!MP.on){botsInit=1;while(BOTS.length<SET.bots)addBot()}botsUpdate(dt);wander(JN,1.1,dt);animStep(JN,dt);
   schoolOutside(true);carsStep&&0;const a=Math.sin(menuT*.045)*.5;cam.position.set(ENTR.x+Math.sin(a)*34,2.2+Math.sin(menuT*.11)*.4,ENTR.z+24+Math.cos(a)*14);cam.rotation.set(-.06,Math.atan2(cam.position.x-ENTR.x,cam.position.z-(ENTR.z-6)),0)}
 function paShow(t,s){$('pa').textContent='DEAN: '+t;$('pa').style.opacity=1;paT=s||5}
 R.domElement.addEventListener('click',()=>{if(!VR.on&&inRun&&!paused&&!document.pointerLockElement&&!chatting&&!quiz&&!dead&&!won){try{const q=R.domElement.requestPointerLock();q&&q.catch&&q.catch(()=>{})}catch(e){}}});
@@ -1999,7 +2000,8 @@ function panelDef(){const n=VR.panel,tg=(k,a,b)=>SET[k]===a?b:a;
   if(n==='main')return{title:'CRAPPY CAMPUS',sub:'Point at a button and pull the right trigger.',btns:[['PLAY',()=>{vrOpenPanel(null);say('Loading the night...',3);beginLoading()}],['BE THE MONSTER',()=>vrOpenPanel('btm')],['MULTIPLAYER',()=>{vrOpenPanel('mp');mpList()}],['PLAY (SKIP THE BUS RIDE)',()=>{VR.skipOnce=true;vrOpenPanel(null);say('Loading the night...',3);beginLoading()}],
     ['BUS RIDE: '+['NEVER','FIRST RUN ONLY','EVERY RUN'][SET.intro],()=>{SET.intro=(SET.intro+1)%3;applySet()}],['TURNING: '+(SET.vrTurn==='smooth'?'SMOOTH':'SNAP 30°'),()=>{SET.vrTurn=tg('vrTurn','snap','smooth');applySet()}],
     ['TEACHER SKIN: '+(ledgerOn()?'MS. LEDGER':PROFILE.unlocks.includes('ledger_skin')?'THE TEACHER':'THE TEACHER (LEDGER LOCKED)'),()=>{if(!PROFILE.unlocks.includes('ledger_skin')){say('Get dragged to the Teacher\'s class twice to unlock Ms. Ledger.',3);return}SET.tcSkin=ledgerOn()?'teacher':'ledger';applySet();applyTcSkin()}],['COMFORT VIGNETTE: '+(SET.vrVig?'ON':'OFF'),()=>{SET.vrVig=SET.vrVig?0:1;applySet()}],['CROUCH IN REAL LIFE TO SNEAK: '+(SET.vrCrouch?'ON':'OFF'),()=>{SET.vrCrouch=SET.vrCrouch?0:1;applySet()}],['EXIT VR',()=>VR.session&&VR.session.end()]]};
-  if(n==='mp')return{title:'MULTIPLAYER',sub:'Making or joining a room reloads the page: press ENTER VR again after it loads.',btns:[['CREATE PUBLIC ROOM: NORMAL',()=>mpCreate('normal',1)],['CREATE PUBLIC ROOM: BE THE MONSTER',()=>mpCreate('btm',1)]].concat((MP.pubList||[]).slice(0,5).map(r=>['JOIN '+r.c+' ('+(r.m.mode==='btm'?'MONSTER':'NORMAL')+' '+r.n+'/'+MPMAX+')',()=>mpJoin(r.c)])).concat([['REFRESH',mpList],['BACK',()=>vrOpenPanel('main')]])};
+  if(n==='mpcode')return{title:'ROOM CODE',sub:'Type the 5-letter code your friend sees.',keypad:1,btns:[]};
+  if(n==='mp')return{title:'MULTIPLAYER',sub:'Making a room keeps you in VR. Joining reloads the page:\npull the trigger on the big ENTER VR screen to come back.',btns:[['CREATE PUBLIC ROOM: NORMAL',()=>mpCreate('normal',1)],['CREATE PUBLIC ROOM: BE THE MONSTER',()=>mpCreate('btm',1)],['CREATE PRIVATE ROOM: NORMAL',()=>mpCreate('normal',0)],['CREATE PRIVATE ROOM: BE THE MONSTER',()=>mpCreate('btm',0)],['JOIN WITH A CODE',()=>vrOpenPanel('mpcode')]].concat((MP.pubList||[]).slice(0,5).map(r=>['JOIN '+r.c+' ('+(r.m.mode==='btm'?'MONSTER':'NORMAL')+' '+r.n+'/'+MPMAX+')',()=>mpJoin(r.c)])).concat([['REFRESH',mpList],['BACK',()=>vrOpenPanel('main')]])};
   if(n==='lobby'){const m=MP.meta||{};const b=[];if(m.mode==='btm')['student'].concat(BTM_ORDER).forEach(r=>{if(r!=='student'&&MP.taken.has(r))return;b.push([(MP.role===r?'> ':'')+(r==='student'?'STUDENT':BTMDEF[r].name),()=>mpSetRole(r)])});if(MP.host&&!m.started)b.push(['START',mpStartRoom]);b.push(['LEAVE ROOM',()=>mpLeave()]);return{title:'ROOM '+(MP.code||''),sub:Object.values(MP.players).map(p=>p.name).join(', ')||'Connecting...',btns:b}}
   if(n==='btm')return{title:'BE THE MONSTER',sub:'Pick who you are. The other six hunt with you.',btns:BTM_ORDER.map(k=>[BTMDEF[k].name,()=>{vrOpenPanel(null);btmLaunch(k)}]).concat([['BACK',()=>vrOpenPanel('main')]])};
   if(n==='tapes'){const L=BTM.tapes.slice(-7);const off=BTM.tapes.length-L.length;return{title:'KILL TAPES',sub:BTM.tapes.length?'Every student filmed you. Pick a phone. Trigger stops a tape.':'Nobody filmed anything.',btns:L.map((t,i)=>[t.name.toUpperCase()+'\'S PHONE ('+BTMDEF[t.by].name.replace('THE ','')+')',()=>btmReplayStart(off+i)]).concat([['MAIN MENU',quitToMenu]])}}
@@ -2010,7 +2012,9 @@ function panelDef(){const n=VR.panel,tg=(k,a,b)=>SET[k]===a?b:a;
   if(n==='quiz')return{title:'CLASS IS IN SESSION',sub:($('qq').textContent||'')+'   '+($('qs').textContent||''),quiz:true};return{title:'',btns:[]}}
 function vrDraw(){const d=panelDef(),c=VR.panelCv,x=c.getContext('2d');x.clearRect(0,0,1024,768);x.fillStyle='rgba(4,5,7,.93)';x.fillRect(0,0,1024,768);x.strokeStyle='#a8201a';x.lineWidth=6;x.strokeRect(3,3,1018,762);
   x.fillStyle='#e0d6b0';x.font='bold 54px Georgia';x.textAlign='center';x.fillText(d.title,512,78);x.font='24px Courier New';x.fillStyle='#a89c80';(d.sub||'').split('\n').forEach((l,i)=>x.fillText(l.slice(0,70),512,122+i*30));
-  VR.panelBtns=[];if(d.quiz){x.fillStyle='#d8ff40';x.font='bold 64px Courier New';x.fillText((VR.qin||'_'),512,250);const keys=['1','2','3','4','5','6','7','8','9','DEL','0','ENTER'];
+  VR.panelBtns=[];if(d.keypad){x.fillStyle='#d8ff40';x.font='bold 64px Courier New';x.fillText((VR.qin||'_____'),512,215);const keys='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.split('').concat(['DEL','JOIN','BACK']);
+    keys.forEach((k,i)=>{const bx=72+(i%7)*126,by=250+Math.floor(i/7)*96;VR.panelBtns.push({x:bx,y:by,w:116,h:84,label:k,fn:()=>mpKey(k)})})}
+  else if(d.quiz){x.fillStyle='#d8ff40';x.font='bold 64px Courier New';x.fillText((VR.qin||'_'),512,250);const keys=['1','2','3','4','5','6','7','8','9','DEL','0','ENTER'];
     keys.forEach((k,i)=>{const bx=262+(i%3)*170,by=290+Math.floor(i/3)*112;VR.panelBtns.push({x:bx,y:by,w:160,h:100,label:k,fn:()=>quizKey(k)})})}
   else{const top=(d.sub||'').split('\n').length*30+150;d.btns.forEach(([l,f],i)=>{const h=Math.min(78,(740-top)/d.btns.length-10);VR.panelBtns.push({x:150,y:top+i*(h+10),w:724,h,label:l,fn:f})})}
   VR.panelBtns.forEach((b,i)=>{const hv=i===VR.hover;x.fillStyle=hv?'#a8201a':'rgba(20,10,10,.9)';x.fillRect(b.x,b.y,b.w,b.h);x.strokeStyle=hv?'#ffd0a0':'#6a1a14';x.lineWidth=3;x.strokeRect(b.x,b.y,b.w,b.h);x.fillStyle=hv?'#000':'#e0d6b0';x.font='bold '+(b.label.length>28?26:32)+'px Courier New';x.fillText(b.label,b.x+b.w/2,b.y+b.h/2+11)});
@@ -2022,6 +2026,7 @@ function vrPanelStep(dt){const show=!!VR.panel||(INTRO==='bus'&&IP.phase==='boar
   else if(IP.hover){len=r.o.distanceTo(busToWorld([IP.hover.x,SEAT_TOP,IP.hover.z]))}
   VR.laser.scale.z=len;VR.laserDot.scale.set(1/1,1/1,1/Math.max(.01,len))}
 function vrClick(){const b=VR.panelBtns[VR.hover];if(b){tn(900,1200,.05,'sine',.12);b.fn();if(VR.panel)vrDraw();pulse('right',.5,30)}}
+function mpKey(k){if(k==='BACK'){vrOpenPanel('mp');return}if(k==='DEL')VR.qin=VR.qin.slice(0,-1);else if(k==='JOIN'){const c=VR.qin;VR.qin='';if(c.length>=4)mpJoin(c);else say('Type the whole code.',2)}else if(VR.qin.length<6)VR.qin+=k;vrDraw()}
 function quizKey(k){if(!quiz)return;if(k==='DEL')VR.qin=VR.qin.slice(0,-1);else if(k==='ENTER'){const v=parseInt(VR.qin);VR.qin='';if(v===quiz.ans){quiz.n++;if(quiz.n>=15)endQuiz(true);else nextQ()}else{tn(200,120,.2,'sawtooth',.2);pulse('right',.8,80)}}else if(VR.qin.length<4)VR.qin+=k}
 function vrChat(){let b=null,bd=7;BOTS.forEach(x=>{const d=dist(x);if(d<bd&&los(P.x,P.z,x.g.position.x,x.g.position.z)){bd=d;b=x}});if(!b){say('No one is close enough to talk to.',2);return}cb=b;chatting=true;$('ct').textContent='Chatting with '+b.name}
 function closeChatVR(){chatting=false;cb=null;$('chat').style.display='none'}
@@ -2471,9 +2476,9 @@ async function mpDB(){if(MP.d)return MP.d;const b='https://www.gstatic.com/fireb
   MP.d={D,R,now:()=>Date.now()+off,set:(p,v)=>D.set(R(p),mpClean(v)),upd:(p,v)=>D.update(R(p),mpClean(v)),rm:p=>D.remove(R(p)),push:(p,v)=>D.push(R(p),mpClean(v)),get:p=>D.get(R(p)).then(s=>s.val()),on:(p,cb)=>D.onValue(R(p),s=>cb(s.val())),gone:p=>D.onDisconnect(R(p)).remove()};
   await Promise.race([new Promise(r=>D.onValue(R('.info/connected'),s=>{if(s.val())r()})),new Promise((_,j)=>setTimeout(()=>j(Error('Firebase did not answer')),10000))]);return MP.d}
 const mpCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(RNG0()*A.length)];return s};
-function mpGo(code,seed){location.href=location.pathname+'?cc='+code+'&seed='+seed}
-async function mpCreate(mode,pub){mpStatus('Creating a room...');try{const d=await mpDB(),name=mpName();let code=mpCode();for(let i=0;i<4&&await d.get(MPR+code+'/meta');i++)code=mpCode();const seed=1+Math.floor(RNG0()*2e9);
-    await d.set(MPR+code+'/meta',{host:'',seed,mode,pub:pub?1:0,ts:d.now(),started:0,title:name+'\'s room'});mpSessSet({name,host:1,code});mpGo(code,seed)}catch(e){mpStatus('Could not create a room: '+e.message)}}
+function mpGo(code,seed){if(VR.on)try{sessionStorage.setItem('cc_vr','1')}catch(e){}location.href=location.pathname+'?cc='+code+'&seed='+seed}
+async function mpCreate(mode,pub){mpStatus('Creating a room...');try{const d=await mpDB(),name=mpName();let code=mpCode();for(let i=0;i<4&&await d.get(MPR+code+'/meta');i++)code=mpCode();const seed=PAGESEED;
+    await d.set(MPR+code+'/meta',{host:'',seed,mode,pub:pub?1:0,ts:d.now(),started:0,title:name+'\'s room'});mpSessSet({name,host:1,code});/* this page was already built from its own seed: the room uses it, so the host never reloads (and stays in VR) */try{history.replaceState(null,'',location.pathname+'?cc='+code+'&seed='+seed)}catch(e){}mpEnter(code)}catch(e){mpStatus('Could not create a room: '+e.message)}}
 async function mpJoin(code){code=(code||'').trim().toUpperCase();if(!code){mpStatus('Type a room code.');return}mpStatus('Looking for room '+code+'...');try{const d=await mpDB(),m=await d.get(MPR+code+'/meta');if(!m){mpStatus('No room called '+code+'.');return}
     const pl=await d.get(MPR+code+'/players')||{};if(Object.keys(pl).length>=MPMAX){mpStatus('That room is full.');return}mpSessSet({name:mpName(),code});mpGo(code,m.seed)}catch(e){mpStatus('Could not join: '+e.message)}}
 async function mpList(){const L=$('mppub');if(L)L.innerHTML='<p>Loading public rooms...</p>';try{const d=await mpDB(),all=await d.get(MPR.slice(0,-1))||{},now=d.now();
@@ -2482,7 +2487,7 @@ async function mpList(){const L=$('mppub');if(L)L.innerHTML='<p>Loading public r
     L&&L.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>mpJoin(b.dataset.c));if(VR.on&&VR.panel==='mp')vrOpenPanel('mp')}catch(e){if(L)L.innerHTML='<p>Could not reach the server: '+e.message+'</p>'}}
 function mpStatus(t){MP.err=t;const e=$('mpstatus');if(e)e.textContent=t;if(VR.on)say(t,3)}
 /* ---- inside a room ---- */
-async function mpEnter(){if(!MPQ)return;MP.code=MPQ.code;show('lobby');$('ov').style.display='flex';$('mm').style.display='none';mpLobbyUI();
+async function mpEnter(code){code=code||(MPQ&&MPQ.code);if(!code)return;MP.code=code;if(VR.on)setTimeout(()=>vrOpenPanel('lobby'),300);show('lobby');$('ov').style.display='flex';$('mm').style.display='none';mpLobbyUI();
   try{const d=await mpDB(),meta=await d.get(MPR+MP.code+'/meta');if(!meta){mpLeave('That room is gone.');return}
     const s=mpSess();MP.name=s.name||mpName();MP.pid=(s.code===MP.code&&s.pid)||('p'+Math.floor(RNG0()*1e9).toString(36));mpSessSet(Object.assign(s,{pid:MP.pid,code:MP.code,name:MP.name}));
     MP.on=true;MP.meta=meta;MP.mode=meta.mode;MP.joinTs=d.now()-2000;const base=MPR+MP.code;
@@ -2497,7 +2502,7 @@ async function mpEnter(){if(!MPQ)return;MP.code=MPQ.code;show('lobby');$('ov').s
     d.on(base+'/items',it=>{if(it&&!MP.host)mpApplyItems(it)});
     const q=d.D.query(d.R(base+'/ev'),d.D.orderByChild('ts'),d.D.startAt(MP.joinTs));d.D.onChildAdded(q,s=>{const e=s.val();if(e&&e.from!==MP.pid&&(!e.to||e.to===MP.pid))mpOnEv(e)});
     if(MP.host)mpWriteItems();mpLobbyUI()}catch(e){mpLeave('Could not reach the server: '+e.message)}}
-function mpLeave(msg){try{if(MP.d&&MP.code&&MP.pid){MP.d.rm(MPR+MP.code+'/players/'+MP.pid);MP.d.rm(MPR+MP.code+'/state/'+MP.pid)}}catch(e){}mpSessSet({name:MP.name});if(msg)try{sessionStorage.setItem('cc_mpmsg',msg)}catch(e){}setTimeout(()=>location.href=location.pathname,250)}
+function mpLeave(msg){if(VR.on)try{sessionStorage.setItem('cc_vr','1')}catch(e){}try{if(MP.d&&MP.code&&MP.pid){MP.d.rm(MPR+MP.code+'/players/'+MP.pid);MP.d.rm(MPR+MP.code+'/state/'+MP.pid)}}catch(e){}mpSessSet({name:MP.name});if(msg)try{sessionStorage.setItem('cc_mpmsg',msg)}catch(e){}setTimeout(()=>location.href=location.pathname,250)}
 function mpSetRole(r){if(MP.started&&MP.role!==r)return;if(r!=='student'&&MP.taken.has(r)){mpStatus('Someone already picked that.');return}MP.role=r;const s=mpSess();s.role=r;mpSessSet(s);MP.d&&MP.d.upd(MPR+MP.code+'/players/'+MP.pid,{role:r,ts:MP.d.now()});mpLobbyUI()}
 function mpLobbyUI(){const el=$('lobbybody');if(!el)return;const m=MP.meta,ids=Object.keys(MP.players);
   let h='<div class="mpcode">ROOM <b>'+(MP.code||'')+'</b></div><p>'+(m?(m.mode==='btm'?'BE THE MONSTER':'NORMAL')+(m.pub?' · public':' · private (share the code)')+(m.started?' · IN PROGRESS':''):'Connecting...')+'</p>';
@@ -2578,7 +2583,7 @@ function mpOnEv(e){const bot=id=>BOTS.find(q=>q.id===id);switch(e.type){
   case'bookrm':{(BTM.rbooks||[]).forEach(b=>{if(b.userData.bk===e.bk){b.visible=false;S.remove(b)}});BTM.books.forEach((b,i)=>{if(b.userData.bk===e.bk){b.visible=false;S.remove(b);BTM.books.splice(i,1)}});break}
   case'btouch':if(BTM.k==='fraud'&&BTM.fr==='under'&&!(BTM.frCd>T)){const bk=BTM.books.find(b=>b.userData.bk===e.bk);if(bk){S.remove(bk);BTM.books.splice(BTM.books.indexOf(bk),1)}P.x=e.x;P.z=e.z;btmFraudRise(null);say((e.who||'Someone')+' touched your notebook. BURST OUT!',3)}break}}
 /* ---- every frame ---- */
-function mpTick(dt){if(!MP.on)return;if(MP.started){mpSmooth(dt);if(!MP.host)mpApplyWorld(dt)}
+function mpTick(dt){if(!MP.on)return;if(VR.on&&!MP.started&&!MP.vrLob&&MP.code){MP.vrLob=1;vrOpenPanel('lobby')}if(!VR.on)MP.vrLob=0;if(MP.started){mpSmooth(dt);if(!MP.host)mpApplyWorld(dt)}
   if(!MP.d||!MP.pid)return;MP.sendT-=dt;if(MP.sendT<=0&&MP.started){MP.sendT=.1;MP.d.set(MPR+MP.code+'/state/'+MP.pid,mpMyState())}
   if(MP.host&&MP.started){MP.worldT-=dt;if(MP.worldT<=0){MP.worldT=.1;MP.d.set(MPR+MP.code+'/world',mpWorldState())}if((MP.metaT=(MP.metaT||0)-dt)<=0){MP.metaT=20;MP.d.upd(MPR+MP.code+'/meta',{ts:MP.d.now()})}}
   if(MP.heldT>T&&!BTM.on){for(const k2 in K)if(/^Key[WASD]$/.test(k2))K[k2]=0;VIN.x=0;VIN.z=0}}
@@ -2594,6 +2599,9 @@ function mpQuiet(){try{if(MP.d&&MP.code&&MP.pid){MP.d.rm(MPR+MP.code+'/players/'
 
 const BOOTERR=[];const SAFE=(n,f)=>{try{f()}catch(e){console.error(n,e);BOOTERR.push(n+': '+(e&&e.message||e))}};
 SAFE('vr',vrInit);SAFE('christmas',xmasDecor);SAFE('phantoms',initFlocks);SAFE('settings',applySet);SAFE('snow',buildRain);SAFE('menu',setMenuMode);show('how');SAFE('outside',()=>schoolOutside(true));SAFE('lights',relight);
+(function vrBack(){let want=false;try{want=!!sessionStorage.getItem('cc_vr');sessionStorage.removeItem('cc_vr')}catch(e){}if(!navigator.xr)return;
+  try{navigator.xr.addEventListener('sessiongranted',()=>{if(!VR.on)enterVR()})}catch(e){}
+  if(!want)return;const o=$('vrgo');o.querySelector('b').textContent=MPQ?'ROOM '+MPQ.code:'CRAPPY CAMPUS';o.style.display='flex';o.onclick=()=>{o.style.display='none';enterVR()};})();
 Math.random=RNG0;if(MPQ)setTimeout(mpEnter,60);else{try{const mm2=sessionStorage.getItem('cc_mpmsg');if(mm2){sessionStorage.removeItem('cc_mpmsg');setTimeout(()=>{mpMenuUI();mpStatus(mm2)},300)}}catch(e){}}
 if(BOOTERR.length){$('mfoot').textContent='Startup problem (please report): '+BOOTERR.join(' | ');$('mfoot').style.color='#e05a48'}
 addEventListener('error',e=>{try{const f=$('mfoot');if(f&&!inRun){f.textContent='Error (please report): '+(e.message||'')+' line '+(e.lineno||'');f.style.color='#e05a48'}}catch(_){}});
