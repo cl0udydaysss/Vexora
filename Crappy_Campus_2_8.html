@@ -1128,7 +1128,7 @@ applyPrSkin();applyTcSkin();
 // menu
 const show=id=>{if(id==='mm')id='how';['how','gal','set','ach','updatelog','loadscreen','btm','tapes','mp','lobby'].forEach(i=>$(i).style.display=i==id?'block':'none');gOn=id=='gal';if(id==='ach')renderProgress();if(id==='set')syncTcSel();document.querySelectorAll('#mm button,#pm button').forEach(b=>b.classList.toggle('on',b.dataset.p===id));$('menu').classList.toggle('loading',id==='loadscreen')};
 let loading=false;function beginLoading(){if(loading||started)return;try{sessionStorage.removeItem('cc_quick')}catch(e){}$('wcerr').style.display='flex';say('Failed to connect to the Web connectors: Unable to reach. (Code 3)',6);return;PROFILE.stats.runs++;runSeconds=0;runBooks=0;wasHarkenChasing=false;saveProfile();loading=true;show('loadscreen');$('loadlabel').textContent='WAKING UP THE SCHOOL...';let v=0;const tick=()=>{v=Math.min(100,v+Math.random()*13+5);$('loadfill').style.width=v+'%';$('loadpct').textContent=Math.floor(v)+'%';$('loadlabel').textContent=v<35?'LOADING CLASSROOMS...':v<70?'SPAWNING THE STAFF...':v<100?'CHECKING THE HALLWAYS...':'WELCOME TO CRAPPY CAMPUS';if(v<100)setTimeout(tick,150+Math.random()*180);else{loading=false;if(!AC)audio();runBegin();}};tick()}
-$('bplay').onclick=beginLoading;$('bmp').onclick=mpMenuUI;$('mpnormal').onclick=()=>mpCreate('normal',$('mppubc').checked);$('mpbtm').onclick=()=>mpCreate('btm',$('mppubc').checked);$('mpjoin').onclick=()=>mpJoin($('mpcodein').value);$('mprefresh').onclick=mpList;$('bbtm').onclick=()=>{show('btm');btmMenuUI()};$('bpbtm').onclick=()=>btmLeave();$('btapemenu').onclick=quitToMenu;$('tapeov').onclick=()=>btmReplayStop();$('blog').onclick=()=>show('updatelog');
+$('bplay').onclick=beginLoading;$('bmp').onclick=mpMenuUI;$('mpnormal').onclick=()=>mpCreate('normal',$('mppubc').checked);$('mpbtm').onclick=()=>mpCreate('btm',$('mppubc').checked);$('mpjoin').onclick=()=>mpJoin($('mpcodein').value);$('mprefresh').onclick=mpList;$('bbtm').onclick=()=>{if(wcBlock())return;show('btm');btmMenuUI()};$('bpbtm').onclick=()=>btmLeave();$('btapemenu').onclick=quitToMenu;$('tapeov').onclick=()=>btmReplayStop();$('blog').onclick=()=>show('updatelog');
 $('bgal').onclick=()=>{show('gal');gShow(0)};$('bset').onclick=()=>show('set');$('bach').onclick=()=>show('ach');$('bexport').onclick=exportStarving;$('bexport2').onclick=exportStarving;$('bimport').onclick=()=>$('profileFile').click();$('bimport2').onclick=()=>{show('set');$('profileFile').click()};
 document.querySelectorAll('.bk').forEach(b=>b.onclick=()=>show('mm'));
 $('gp').onclick=()=>gShow(gi-1);$('gn').onclick=()=>gShow(gi+1);
@@ -1477,7 +1477,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('mousedown',e=>{if(INTRO&&document.pointerLockElement&&e.button===0)introInteract()});
 /* the run begins: bus ride (if enabled) or straight inside */
-function runBegin(){inRun=true;paused=false;setMenuMode();$('ov').style.display='none';show('how');
+function runBegin(){if(wcBlock())return;inRun=true;paused=false;setMenuMode();$('ov').style.display='none';show('how');
   const rode=(()=>{try{return sessionStorage.getItem('cc_rode')}catch(e){return null}})();
   const want=!VR.skipOnce&&(SET.intro==2||(SET.intro==1&&!rode));VR.skipOnce=false;
   if(!VR.on){try{const q=R.domElement.requestPointerLock();q&&q.catch&&q.catch(()=>{})}catch(e){}}
@@ -2350,7 +2350,7 @@ function btmAbility(){if(!BTM.on||BTM.phase!=='play'||paused)return;const k=BTM.
   if(k==='fraud'){btmPlantBook();return}}
 function btmAbility2(){if(BTM.k==='fraud')btmPlantBook();else btmAbility()}
 /* ---------- run state ---------- */
-function btmStart(k){BTM.on=true;BTM.phase='play';BTM.k=k;BTM.kills=0;BTM.wave=1;T=0;runSeconds=0;
+function btmStart(k){if(wcBlock())return;BTM.on=true;BTM.phase='play';BTM.k=k;BTM.kills=0;BTM.wave=1;T=0;runSeconds=0;
   if(k==='phantom'){PHP=mon(mkPhantom(),...far(6),true);PHP.st={}}BTM.m=btmMon(k);BTM.m.st=BTM.m.st||{};
   inRun=true;paused=false;INTRO=null;setMenuMode();$('ov').style.display='none';schoolOutside(false);lockDoors(true,true);
   /* where you start */let c=k==='dean'?pickHall():roomCell();if(k==='harken'||k==='teacher'){let t=0;while(roomTypeAt(...cc(...c))==='library'&&t++<50)c=roomCell()}[P.x,P.z]=cc(...c);P.yaw=rr(0,6);P.pitch=k==='phantom'?-.75:0;
@@ -2485,9 +2485,9 @@ async function mpDB(){if(MP.d)return MP.d;const b='https://www.gstatic.com/fireb
 const mpCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(RNG0()*A.length)];return s};
 function mpNav(url){const go=()=>{if(url)location.href=url;else location.reload()};if(VR.on&&VR.session){try{sessionStorage.setItem('cc_vr','1')}catch(e){}let done=0;const once=()=>{if(!done){done=1;setTimeout(go,120)}};try{VR.session.end().then(once,once)}catch(e){once()}setTimeout(once,1500)}else go()}
 function mpGo(code,seed){if(VR.on)try{sessionStorage.setItem('cc_vr','1')}catch(e){}mpNav(location.pathname+'?cc='+code+'&seed='+seed)}
-async function mpCreate(mode,pub){mpStatus('Creating a room...');try{const d=await mpDB(),name=mpName();let code=mpCode();for(let i=0;i<4&&await d.get(MPR+code+'/meta');i++)code=mpCode();const seed=PAGESEED;
+async function mpCreate(mode,pub){if(wcBlock())return;mpStatus('Creating a room...');try{const d=await mpDB(),name=mpName();let code=mpCode();for(let i=0;i<4&&await d.get(MPR+code+'/meta');i++)code=mpCode();const seed=PAGESEED;
     await d.set(MPR+code+'/meta',{host:'',seed,mode,pub:pub?1:0,ts:d.now(),started:0,title:name+'\'s room'});mpSessSet({name,host:1,code});/* this page was already built from its own seed: the room uses it, so the host never reloads (and stays in VR) */try{history.replaceState(null,'',location.pathname+'?cc='+code+'&seed='+seed)}catch(e){}mpEnter(code)}catch(e){mpStatus('Could not create a room: '+e.message)}}
-async function mpJoin(code){code=(code||'').trim().toUpperCase();if(!code){mpStatus('Type a room code.');return}mpStatus('Looking for room '+code+'...');try{const d=await mpDB(),m=await d.get(MPR+code+'/meta');if(!m){mpStatus('No room called '+code+'.');return}
+async function mpJoin(code){if(wcBlock())return;code=(code||'').trim().toUpperCase();if(!code){mpStatus('Type a room code.');return}mpStatus('Looking for room '+code+'...');try{const d=await mpDB(),m=await d.get(MPR+code+'/meta');if(!m){mpStatus('No room called '+code+'.');return}
     const pl=await d.get(MPR+code+'/players')||{};if(Object.keys(pl).length>=MPMAX){mpStatus('That room is full.');return}mpSessSet({name:mpName(),code});mpGo(code,m.seed)}catch(e){mpStatus('Could not join: '+e.message)}}
 async function mpList(){const L=$('mppub');if(L)L.innerHTML='<p>Loading public rooms...</p>';try{const d=await mpDB(),all=await d.get(MPIX)||{},now=d.now();
     const rooms=Object.entries(all).filter(([c,r])=>r&&r.pub&&r.n>0&&now-(r.ts||0)<90e3).map(([c,r])=>({c,m:r,n:r.n})).slice(0,8);MP.pubList=rooms;
@@ -2495,7 +2495,7 @@ async function mpList(){const L=$('mppub');if(L)L.innerHTML='<p>Loading public r
     L&&L.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>mpJoin(b.dataset.c));if(VR.on&&VR.panel==='mp')vrOpenPanel('mp')}catch(e){if(L)L.innerHTML='<p>Could not reach the server: '+e.message+'</p>'}}
 function mpStatus(t){MP.err=t;const e=$('mpstatus');if(e)e.textContent=t;if(VR.on)say(t,3)}
 /* ---- inside a room ---- */
-async function mpEnter(code){code=code||(MPQ&&MPQ.code);if(!code)return;MP.code=code;if(VR.on)setTimeout(()=>vrOpenPanel('lobby'),300);show('lobby');$('ov').style.display='flex';$('mm').style.display='none';mpLobbyUI();
+async function mpEnter(code){if(wcBlock())return;code=code||(MPQ&&MPQ.code);if(!code)return;MP.code=code;if(VR.on)setTimeout(()=>vrOpenPanel('lobby'),300);show('lobby');$('ov').style.display='flex';$('mm').style.display='none';mpLobbyUI();
   try{const d=await mpDB(),meta=await d.get(MPR+MP.code+'/meta');if(!meta){mpLeave('That room is gone.');return}
     const s=mpSess();MP.name=s.name||mpName();MP.pid=(s.code===MP.code&&s.pid)||('p'+Math.floor(RNG0()*1e9).toString(36));mpSessSet(Object.assign(s,{pid:MP.pid,code:MP.code,name:MP.name}));
     MP.on=true;MP.meta=meta;MP.mode=meta.mode;MP.joinTs=d.now()-2000;const base=MPR+MP.code;
@@ -2604,7 +2604,7 @@ function mpWorld(dt){if(MP.mode==='btm'){btmBots(dt);if(!BOTS.some(b=>!b.dead)&&
   for(const id in MP.states){const s=MP.states[id];if(id===MP.pid||!s||!s.al||!s.m)continue;for(const b of BOTS)if(!b.dead&&Math.hypot(b.g.position.x-s.m[0],b.g.position.z-s.m[2])<30)b.toLib=T+12}
   aiHarken(dt);aiPrincipal(dt);aiJanitor(dt);aiDean(dt);aiTeacher(dt);aiFraud(dt);aiPhantoms(dt)}
 /* ---- menu ---- */
-function mpMenuUI(){show('mp');const n=$('mpname');if(n&&!n.value)n.value=mpSess().name||(()=>{try{return localStorage.getItem('cc_name')||''}catch(e){return''}})();mpStatus(MP.err||'');mpList()}
+function mpMenuUI(){if(wcBlock())return;show('mp');const n=$('mpname');if(n&&!n.value)n.value=mpSess().name||(()=>{try{return localStorage.getItem('cc_name')||''}catch(e){return''}})();mpStatus(MP.err||'');mpList()}
 function mpQuiet(){try{if(MP.d&&MP.code&&MP.pid){MP.d.rm(MPR+MP.code+'/players/'+MP.pid);MP.d.rm(MPR+MP.code+'/state/'+MP.pid)}}catch(e){}MP.on=false;mpSessSet({name:MP.name});try{history.replaceState(null,'',location.pathname)}catch(e){}}
 
 function mpIndex(){if(!MP.d||!MP.code)return;const m=MP.meta||{};MP.d.set(MPIX+'/'+MP.code,{pub:m.pub?1:0,mode:m.mode,started:m.started?1:0,n:Math.max(1,Object.keys(MP.players).length),ts:MP.d.now()});MP.d.upd(MPR+MP.code+'/meta',{ts:MP.d.now()})}
@@ -2698,6 +2698,7 @@ function v28Layer(k,u,ph,sp,st,T){const o=u.ph0||(u.ph0=Math.random()*6.28),idle
  else if(k==='teacher'&&hd){hd.rotation.z=Math.sin(T*.9+o)*.06}}
 
 try{const w=document.getElementById('wcerr');document.getElementById('wcok').onclick=()=>{w.style.display='none'};w.addEventListener('pointerdown',e=>e.stopPropagation())}catch(e){}
+function wcBlock(){try{sessionStorage.removeItem('cc_quick')}catch(e){}try{if(typeof VR!=='undefined'&&VR.panel)vrOpenPanel(null)}catch(e){}$('wcerr').style.display='flex';say('Failed to connect to the Web connectors: Unable to reach. (Code 3)',6);return true}
 const BOOTERR=[];const SAFE=(n,f)=>{try{f()}catch(e){console.error(n,e);BOOTERR.push(n+': '+(e&&e.message||e))}};
 SAFE('vr',vrInit);SAFE('christmas',xmasDecor);SAFE('phantoms',initFlocks);SAFE('settings',applySet);SAFE('snow',buildRain);SAFE('menu',setMenuMode);show('how');SAFE('outside',()=>schoolOutside(true));SAFE('lights',relight);
 (function vrBack(){let want=false;try{want=!!sessionStorage.getItem('cc_vr');sessionStorage.removeItem('cc_vr')}catch(e){}if(!navigator.xr)return;
