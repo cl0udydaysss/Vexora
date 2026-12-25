@@ -2699,6 +2699,10 @@ function v28Layer(k,u,ph,sp,st,T){const o=u.ph0||(u.ph0=Math.random()*6.28),idle
 
 try{const w=document.getElementById('wcerr');document.getElementById('wcok').onclick=()=>{w.style.display='none'};w.addEventListener('pointerdown',e=>e.stopPropagation())}catch(e){}
 function wcBlock(){try{sessionStorage.removeItem('cc_quick')}catch(e){}try{if(typeof VR!=='undefined'&&VR.panel)vrOpenPanel(null)}catch(e){}$('wcerr').style.display='flex';say('Failed to connect to the Web connectors: Unable to reach. (Code 3)',6);return true}
+function wcInGame(){try{return !!(started||loading||inRun||BTM.on||MP.on||INTRO||asim)}catch(e){return false}}
+function wcKick(){try{sessionStorage.setItem('cc_kick','1');sessionStorage.removeItem('cc_quick');sessionStorage.removeItem('cc_vr')}catch(e){}try{if(VR.session)VR.session.end()}catch(e){}try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload()}
+setInterval(()=>{if(wcInGame())wcKick()},400);
+try{if(sessionStorage.getItem('cc_kick')){sessionStorage.removeItem('cc_kick');setTimeout(()=>{$('wcerr').style.display='flex'},50)}}catch(e){}
 const BOOTERR=[];const SAFE=(n,f)=>{try{f()}catch(e){console.error(n,e);BOOTERR.push(n+': '+(e&&e.message||e))}};
 SAFE('vr',vrInit);SAFE('christmas',xmasDecor);SAFE('phantoms',initFlocks);SAFE('settings',applySet);SAFE('snow',buildRain);SAFE('menu',setMenuMode);show('how');SAFE('outside',()=>schoolOutside(true));SAFE('lights',relight);
 (function vrBack(){let want=false;try{want=!!sessionStorage.getItem('cc_vr');sessionStorage.removeItem('cc_vr')}catch(e){}if(!navigator.xr)return;
